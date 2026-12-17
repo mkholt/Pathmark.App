@@ -258,6 +258,22 @@ textarea:focus-visible {
   border-bottom: 1px solid var(--pathmark-border);
   overflow-wrap: anywhere;
 }
+.roadway-group-toggle {
+  display: grid;
+  place-items: center;
+  min-inline-size: var(--pathmark-target-web);
+}
+.roadway-group-expand {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--pathmark-space-xs);
+  min-height: var(--pathmark-target-web);
+  min-width: 0;
+}
+.roadway-group-expand > svg {
+  flex-shrink: 0;
+}
 .roadway-stretches {
   padding-inline-start: var(--pathmark-space-md);
 }

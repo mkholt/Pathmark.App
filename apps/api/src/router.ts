@@ -1,3 +1,4 @@
+import { decodePolygon } from '../../../packages/maps/src/boundary.ts';
 import {
   areaBounds,
   boundarySchema,
@@ -222,6 +223,23 @@ export const appRouter = t.router({
     const draft = ctx.store.draft(input.id);
     return draft ? draftView(draft) : null;
   }),
+  getMapEditorArea: authenticated.input(z.object({ id }).strict()).query(({ ctx, input }) => {
+    if (!ctx.store.canEdit(ctx.user, input.id)) return denied();
+    const graphId = ctx.store.mapGraph(input.id);
+    const draft = ctx.store.draft(input.id);
+    if (draft && draft.baseGraphId === graphId)
+      return {
+        draft: draftView(draft),
+        rings: decodePolygon(draft.boundary.geometry.coordinates),
+      };
+    const packet = graphId ? ctx.store.graph(graphId) : null;
+    return {
+      draft: null,
+      rings: packet
+        ? decodePolygon(packet.overlay.boundary.features[0].geometry.coordinates)
+        : null,
+    };
+  }),
   getMapImportExtent: authenticated
     .input(z.object({ id }).strict())
     .query(async ({ ctx, input }) => {
@@ -269,6 +287,7 @@ export const appRouter = t.router({
         if (!source) throw new OsmFetchError('source_not_configured');
         stage = 'build_draft';
         sourceBytes = Buffer.byteLength(source.xml);
+        if (!ctx.store.canEdit(ctx.user, input.id)) return denied();
         const draft = prepareAreaDraft(
           input.id,
           ctx.store.map(input.id)!.name,
@@ -276,7 +295,6 @@ export const appRouter = t.router({
           source,
           baseGraphId,
         );
-        if (!ctx.store.canEdit(ctx.user, input.id)) return denied();
         reviewRoadCount = draft.roads.length;
         stage = 'save_draft';
         ctx.store.saveDraft(draft);
@@ -375,6 +393,15 @@ export const appRouter = t.router({
     if (!ctx.store.canEdit(ctx.user, input.id)) return denied();
     ctx.store.updateMap(input.id, input);
     return null;
+  }),
+  deleteMap: mutation.input(z.object({ id }).strict()).mutation(({ ctx, input }) => {
+    if (!ctx.store.canEdit(ctx.user, input.id)) return denied();
+    ctx.store.deleteMap(input.id);
+    return null;
+  }),
+  exportMapCoverage: authenticated.input(z.object({ id }).strict()).query(({ ctx, input }) => {
+    if (!ctx.store.canEdit(ctx.user, input.id)) return denied();
+    return ctx.store.exportCoverage(ctx.store.map(input.id)!);
   }),
   createInvite: mutation.input(z.object({ id }).strict()).mutation(({ ctx, input }) => {
     if (!ctx.store.canEdit(ctx.user, input.id)) return denied();

@@ -87,7 +87,7 @@ test('capture synthetic web screens and verify the offline mobile/web atlas', as
     if (procedure === 'listMaps') return reply(maps);
     if (procedure === 'listWalks') return reply(walks);
     if (procedure === 'listGraphs') return reply([]);
-    if (procedure === 'getMapDraft') return reply(null);
+    if (procedure === 'getMapEditorArea') return reply({ draft: null, rings: null });
     if (procedure === 'getMapImportExtent') return reply([8, 54.5, 15.3, 58]);
     if (procedure === 'getSettings') return reply({ allowMapCreation: true });
     return route.fulfill({ status: 404 });

@@ -14,7 +14,18 @@ import {
   TextInput,
   Title,
 } from '@mantine/core';
-import { Check, Copy, KeyRound, MapPinPlus, Pencil, Plus, Upload, UserPlus } from 'lucide-react';
+import {
+  Check,
+  Copy,
+  Download,
+  KeyRound,
+  MapPinPlus,
+  Pencil,
+  Plus,
+  Trash2,
+  Upload,
+  UserPlus,
+} from 'lucide-react';
 import { useAction, useApi, useResource, useSession } from '../../../src/api';
 import { Empty, Failure, Loading, PageHeading } from '../../../src/components';
 import { GpxReport } from '../../../src/gpx-report';
@@ -35,6 +46,10 @@ export default function MapsPage() {
   const [covering, setCovering] = useState<MapView | null>(null);
   const [reporting, setReporting] = useState<MapView | null>(null);
   const [settingUp, setSettingUp] = useState<MapView | null>(null);
+  const [management, setManagement] = useState<{ map: MapView; kind: 'delete' | 'export' } | null>(
+    null,
+  );
+  const manage = useAction();
   const { session } = useSession();
   const action = useAction();
   const [editor, setEditor] = useState<MapView | 'new' | null>(null);
@@ -61,6 +76,29 @@ export default function MapsPage() {
     else await api.updateMap.mutate({ id: editor.id, name, description });
     setEditor(null);
     maps.reload();
+  };
+  const openManagement = (map: MapView, kind: 'delete' | 'export') => {
+    manage.clearError();
+    setManagement({ map, kind });
+  };
+  const confirmManagement = async () => {
+    if (!management) return;
+    const { map, kind } = management;
+    if (kind === 'delete') {
+      await api.deleteMap.mutate({ id: map.id });
+      maps.reload();
+    } else {
+      const data = await api.exportMapCoverage.query({ id: map.id });
+      const url = URL.createObjectURL(
+        new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }),
+      );
+      const file = document.createElement('a');
+      file.href = url;
+      file.download = `pathmark-coverage-${map.id}.json`;
+      file.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+    setManagement(null);
   };
   const openInvite = (map: MapView) => {
     action.clearError();
@@ -164,6 +202,25 @@ export default function MapsPage() {
                     >
                       Invite a walker
                     </Button>
+                    {map.graphId && (
+                      <Button
+                        h={44}
+                        variant="default"
+                        leftSection={<Download size={17} />}
+                        onClick={() => openManagement(map, 'export')}
+                      >
+                        Export coverage
+                      </Button>
+                    )}
+                    <Button
+                      h={44}
+                      color="red"
+                      variant="subtle"
+                      leftSection={<Trash2 size={17} />}
+                      onClick={() => openManagement(map, 'delete')}
+                    >
+                      Delete map
+                    </Button>
                   </Group>
                 )}
               </Stack>
@@ -177,6 +234,54 @@ export default function MapsPage() {
           </Empty>
         )
       )}
+      <Modal
+        opened={management !== null}
+        onClose={() => {
+          if (!manage.busy) setManagement(null);
+        }}
+        withCloseButton={!manage.busy}
+        title={management?.kind === 'delete' ? 'Delete map?' : 'Export coverage'}
+        centered
+      >
+        {management && (
+          <Stack>
+            <Failure message={manage.error} />
+            {management.kind === 'delete' ? (
+              <Text>
+                Deleting <strong>{management.map.name}</strong> permanently removes all its shared
+                coverage, including coverage from earlier map versions. Invitations will stop
+                working. Private walk records are not deleted.
+              </Text>
+            ) : (
+              <Text>
+                Download shared roadway coverage for <strong>{management.map.name}</strong> as JSON,
+                grouped by map version. The file includes the shapes of covered road sections, not
+                GPS recordings or contributor details. Share it only with people who should see this
+                map’s coverage.
+              </Text>
+            )}
+            <Group justify="end">
+              <Button
+                variant="default"
+                h={44}
+                disabled={manage.busy}
+                data-autofocus
+                onClick={() => setManagement(null)}
+              >
+                Cancel
+              </Button>
+              <Button
+                h={44}
+                color={management.kind === 'delete' ? 'red' : undefined}
+                loading={manage.busy}
+                onClick={() => void manage.run(confirmManagement)}
+              >
+                {management.kind === 'delete' ? 'Delete map' : 'Download JSON'}
+              </Button>
+            </Group>
+          </Stack>
+        )}
+      </Modal>
       {reporting && <GpxReport map={reporting} close={() => setReporting(null)} />}
       <Modal
         opened={covering !== null}

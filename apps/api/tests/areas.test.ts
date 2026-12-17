@@ -177,6 +177,10 @@ test('Exclusions persist in drafts and packets and cannot become required covera
     );
     const draft = await f.a.importMapArea({ id: map.id, boundary: withExclusion, osmXml: source });
     assert.deepEqual((await f.a.getMapDraft({ id: map.id }))?.boundary, withExclusion);
+    assert.deepEqual(await f.a.getMapEditorArea({ id: map.id }), {
+      draft,
+      rings: withExclusion.geometry.coordinates.map((ring) => ring.slice(0, -1)),
+    });
     const crossing = draft.roads.find((r) => r.id === '100')!;
     assert.ok(
       crossing.eligible && crossing.selected && crossing.lengthM < original.requiredLengthM,
@@ -207,6 +211,12 @@ test('Exclusions persist in drafts and packets and cannot become required covera
       withExclusion.geometry.coordinates[0],
       ...[hole, ...smallHoles].map((ring) => ring.slice(0, -1).reverse().concat([ring[3]])),
     ]);
+    assert.deepEqual(await f.a.getMapEditorArea({ id: map.id }), {
+      draft: null,
+      rings: packet.overlay.boundary.features[0].geometry.coordinates.map((ring) =>
+        ring.slice(0, -1),
+      ),
+    });
     assert.ok(Math.abs(packet.descriptor.requiredLengthM - crossing.lengthM) < 0.01);
     assert.ok(
       packet.matcher.graph.edges.some((e) => e.key.startsWith('osm-way:300/') && !e.required),
