@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { stubGoogle, stubSignInOptions } from './google-stub';
 import type { RouterInputs, RouterOutputs } from '../src/client';
 import { expect, test, type Page } from '@playwright/test';
@@ -17,8 +18,11 @@ const walkerMap = {
   isCreator: false,
   isWalker: true,
 } satisfies RouterOutputs['listMaps'][number];
-async function workspace(page: Page, admin = false) {
-  const maps: RouterOutputs['listMaps'] = [creatorMap, walkerMap];
+async function workspace(
+  page: Page,
+  admin = false,
+  maps: RouterOutputs['listMaps'] = [creatorMap, walkerMap],
+) {
   const walks = [
     {
       id: 'synthetic-walk',
@@ -105,6 +109,74 @@ test('creator and walker actions stay specific to each map', async ({ page }) =>
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.screenshot({ path: '../../artifacts/admin-ui/maps-desktop.png', fullPage: true });
 });
+test('map creator can download coverage and confirm deletion after a warning', async ({ page }) => {
+  const maps = [
+    { ...creatorMap, graphId: 'synthetic-version' },
+    { ...walkerMap, graphId: 'synthetic-version' },
+  ];
+  await workspace(page, false, maps);
+  const data = {
+    schemaVersion: 1,
+    map: { id: creatorMap.id, name: creatorMap.name },
+    currentGraphId: maps[0].graphId,
+    exportedAt: '2026-11-30T10:00:00Z',
+    versions: [],
+  } satisfies RouterOutputs['exportMapCoverage'];
+  await page.route('**/api/trpc/exportMapCoverage?*', async (route) => {
+    expect(JSON.parse(new URL(route.request().url()).searchParams.get('input')!)).toEqual({
+      id: creatorMap.id,
+    });
+    await route.fulfill({ json: { result: { data } } });
+  });
+  let attempts = 0;
+  await page.route('**/api/trpc/deleteMap', async (route) => {
+    expect(route.request().postDataJSON()).toEqual({ id: creatorMap.id });
+    expect(route.request().headers()['x-csrf-token']).toBe('synthetic-csrf');
+    if (++attempts === 1) {
+      await route.fulfill({
+        status: 500,
+        json: {
+          error: {
+            message: 'The request could not be completed.',
+            code: -32603,
+            data: { httpStatus: 500, code: 'INTERNAL_SERVER_ERROR' },
+          },
+        },
+      });
+      return;
+    }
+    maps.shift();
+    await route.fulfill({ json: { result: { data: null } } });
+  });
+  await page.goto('/app/maps');
+  const remove = page.getByRole('button', { name: 'Delete map', exact: true });
+  const exportCoverage = page.getByRole('button', { name: 'Export coverage', exact: true });
+  await expect(remove).toHaveCount(1);
+  await expect(exportCoverage).toHaveCount(1);
+  await exportCoverage.click();
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download JSON' }).click();
+  const file = await download;
+  expect(file.suggestedFilename()).toBe(`pathmark-coverage-${creatorMap.id}.json`);
+  expect(JSON.parse(await readFile((await file.path())!, 'utf8'))).toEqual(data);
+  await remove.click();
+  const dialog = page.getByRole('dialog', { name: 'Delete map?' });
+  await expect(dialog).toContainText(creatorMap.name);
+  await expect(dialog).toContainText('permanently removes all its shared coverage');
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(remove).toBeFocused();
+  expect(attempts).toBe(0);
+  await remove.click();
+  const confirm = dialog.getByRole('button', { name: 'Delete map' });
+  await confirm.click();
+  await expect(dialog.getByRole('alert')).toBeVisible();
+  await confirm.click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole('heading', { name: creatorMap.name })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: walkerMap.name })).toBeVisible();
+});
+
 test('walker can rename their own record', async ({ page }) => {
   await workspace(page);
   await page.goto('/app/walks');

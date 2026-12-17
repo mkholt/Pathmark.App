@@ -79,7 +79,8 @@ export class Store {
       CREATE TABLE IF NOT EXISTS map_graphs(map_id TEXT PRIMARY KEY REFERENCES maps(id), graph_id TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS coverage_walks(id TEXT PRIMARY KEY, account_id TEXT NOT NULL REFERENCES accounts(id), local_walk_id TEXT NOT NULL, map_id TEXT NOT NULL REFERENCES maps(id), graph_id TEXT NOT NULL, graph_fingerprint TEXT NOT NULL, payload_hash TEXT NOT NULL, confirmed_ids TEXT NOT NULL, started_at INTEGER NOT NULL, stopped_at INTEGER NOT NULL, received_at TEXT NOT NULL, UNIQUE(account_id,local_walk_id));
       CREATE TABLE IF NOT EXISTS manual_coverage(id TEXT PRIMARY KEY, map_id TEXT NOT NULL REFERENCES maps(id), graph_id TEXT NOT NULL REFERENCES graph_packages(id), account_id TEXT NOT NULL REFERENCES accounts(id), chunk_ids TEXT NOT NULL, created_at TEXT NOT NULL);
-      CREATE INDEX IF NOT EXISTS manual_coverage_map ON manual_coverage(map_id,graph_id);`);
+      CREATE INDEX IF NOT EXISTS manual_coverage_map ON manual_coverage(map_id,graph_id);
+      CREATE TABLE IF NOT EXISTS deleted_maps(map_id TEXT PRIMARY KEY REFERENCES maps(id));`);
   }
   registerGraph(value: MapPacket, catalog = false) {
     const packet = validateMapPacket(value),
@@ -182,6 +183,40 @@ export class Store {
     return [...new Set(rows.flatMap((row) => JSON.parse(String(row.ids)) as number[]))].sort(
       (a, b) => a - b,
     );
+  }
+  exportCoverage(map: MapRow) {
+    const currentGraphId = this.mapGraph(map.id);
+    const versions = this.db
+      .prepare('SELECT graph_id FROM map_graph_versions WHERE map_id=? ORDER BY graph_id')
+      .all(map.id)
+      .flatMap(({ graph_id }) => {
+        const packet = this.graph(String(graph_id));
+        if (!packet) return [];
+        const graph = packet.descriptor;
+        const coveredChunkIds = this.coverage(map.id, graph);
+        const covered = new Set(coveredChunkIds);
+        return [
+          {
+            graph,
+            coveredChunkIds,
+            coveredLengthM: coveredLength(coveredChunkIds, packet),
+            source: packet.overlay.source,
+            coveredRoadways: {
+              type: 'FeatureCollection' as const,
+              features: packet.overlay.pieces.features.filter(({ properties }) =>
+                covered.has(properties.chunkId),
+              ),
+            },
+          },
+        ];
+      });
+    return {
+      schemaVersion: 1 as const,
+      map: { id: map.id, name: map.name },
+      exportedAt: new Date().toISOString(),
+      currentGraphId,
+      versions,
+    };
   }
   manualCoverageEntries(user: Account, mapId: string) {
     return this.db
@@ -404,8 +439,11 @@ export class Store {
     this.db.prepare('UPDATE settings SET allow_map_creation=? WHERE id=1').run(Number(allow));
   }
   map(id: string) {
-    return this.db.prepare('SELECT id,name,description FROM maps WHERE id=?').get(id) as unknown as
-      MapRow | undefined;
+    return this.db
+      .prepare(
+        'SELECT id,name,description FROM maps WHERE id=? AND id NOT IN (SELECT map_id FROM deleted_maps)',
+      )
+      .get(id) as unknown as MapRow | undefined;
   }
   access(mapId: string, accountId: string) {
     return this.db
@@ -422,7 +460,7 @@ export class Store {
     const rows = this.db
       .prepare(
         `SELECT m.id,m.name,m.description,COALESCE(a.is_creator,0) AS is_creator,COALESCE(a.is_walker,0) AS is_walker
-      FROM maps m LEFT JOIN access a ON a.map_id=m.id AND a.account_id=? WHERE ?=1 OR a.is_creator=1 OR a.is_walker=1 ORDER BY m.name`,
+      FROM maps m LEFT JOIN access a ON a.map_id=m.id AND a.account_id=? WHERE m.id NOT IN (SELECT map_id FROM deleted_maps) AND (?=1 OR a.is_creator=1 OR a.is_walker=1) ORDER BY m.name`,
       )
       .all(user.id, Number(user.isAdmin));
     return rows.map((row) => ({
@@ -460,6 +498,22 @@ export class Store {
     this.db
       .prepare('UPDATE maps SET name=?,description=? WHERE id=?')
       .run(input.name, input.description ?? '', id);
+  }
+  deleteMap(id: string) {
+    this.transaction(() => {
+      this.db.prepare('DELETE FROM coverage_walks WHERE map_id=?').run(id);
+      this.db.prepare('DELETE FROM manual_coverage WHERE map_id=?').run(id);
+      this.db.prepare('DELETE FROM map_geometry_drafts WHERE map_id=?').run(id);
+      this.db.prepare('DELETE FROM map_graph_versions WHERE map_id=?').run(id);
+      this.db.prepare('DELETE FROM map_graphs WHERE map_id=?').run(id);
+      this.db.prepare('DELETE FROM invites WHERE map_id=?').run(id);
+      this.db.prepare('DELETE FROM access WHERE map_id=?').run(id);
+      // Private walk records are not coverage. Keep the map label for those records only.
+      if (this.db.prepare('SELECT 1 FROM walks WHERE map_id=? LIMIT 1').get(id)) {
+        this.db.prepare("UPDATE maps SET description='' WHERE id=?").run(id);
+        this.db.prepare('INSERT INTO deleted_maps VALUES(?)').run(id);
+      } else this.db.prepare('DELETE FROM maps WHERE id=?').run(id);
+    });
   }
   createInvite(mapId: string) {
     const token = randomBytes(32).toString('hex'),
@@ -544,6 +598,16 @@ export class Store {
     this.db.prepare('UPDATE walks SET name=? WHERE id=?').run(name, id);
   }
   deleteWalk(id: string) {
-    this.db.prepare('DELETE FROM walks WHERE id=?').run(id);
+    this.transaction(() => {
+      const walk = this.db.prepare('DELETE FROM walks WHERE id=? RETURNING map_id').get(id);
+      if (!walk) return;
+      const mapId = String(walk.map_id);
+      const removed = this.db
+        .prepare(
+          'DELETE FROM deleted_maps WHERE map_id=? AND NOT EXISTS (SELECT 1 FROM walks WHERE map_id=?)',
+        )
+        .run(mapId, mapId);
+      if (removed.changes) this.db.prepare('DELETE FROM maps WHERE id=?').run(mapId);
+    });
   }
 }

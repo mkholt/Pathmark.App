@@ -93,7 +93,18 @@ async function workspace(
         { ...map, graphId: published ? '00000000-0000-4000-8000-000000000012' : null },
       ]);
     if (path === 'listGraphs') return reply([]);
-    if (path === 'getMapDraft') return reply(savedDraft);
+    if (path === 'getMapEditorArea')
+      return reply(
+        (savedDraft
+          ? {
+              draft: savedDraft,
+              rings: savedDraft.boundary.geometry.coordinates.map((ring) => ring.slice(0, -1)),
+            }
+          : {
+              draft: null,
+              rings: (published ? rings : null)?.map((ring) => ring.slice(0, -1)) ?? null,
+            }) satisfies RouterOutputs['getMapEditorArea'],
+      );
     if (path === 'getMapImportExtent')
       return reply([-74.06, 40.69, -73.91, 40.81] satisfies RouterOutputs['getMapImportExtent']);
     if (path === 'importMapArea') {
@@ -128,6 +139,7 @@ async function workspace(
       expect(input.reviewed).toBe(true);
       expect(input.draftId).toBe(draft.id);
       published = true;
+      savedDraft = null;
       return reply({
         id: '00000000-0000-4000-8000-000000000012',
         name: map.name,
@@ -175,6 +187,23 @@ test('creator draws/imports a boundary, reviews roadways only and publishes its 
   await page.getByRole('button', { name: 'Convert and save geometry' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.getByText('Reviewed roadway geometry')).toBeVisible();
+  await page.getByRole('button', { name: 'Set up area', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Select', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  const points = editor.getByRole('button', { name: /Select point/ });
+  await expect(points).toHaveCount(4);
+  await expect(points.first()).toBeInViewport();
+  await expect(points.last()).toBeInViewport();
+  await expect
+    .poll(async () => {
+      const first = await points.first().boundingBox();
+      const second = await points.nth(1).boundingBox();
+      return first && second ? Math.abs(first.x - second.x) : 0;
+    })
+    .toBeGreaterThan(100);
+  await expect(page.getByRole('button', { name: 'Load OSM roads' })).toBeEnabled();
 });
 test('roadway review groups, filters, highlights and removes an individual stretch from the map', async ({
   page,
@@ -220,9 +249,10 @@ test('roadway review groups, filters, highlights and removes an individual stret
     /Synthetic roadway/,
     /Zeta Road/,
   ]);
-  await expect(
-    roads.getByRole('list', { name: 'Synthetic roadway stretches' }).getByRole('listitem'),
-  ).toHaveCount(2);
+  const group = roads.getByRole('button', { name: /^Synthetic roadway/ });
+  const stretches = roads.getByRole('list', { name: 'Synthetic roadway stretches' });
+  await expect(group).toHaveAttribute('aria-expanded', 'false');
+  await expect(stretches).toBeHidden();
   await expect(roads).not.toContainText('Synthetic context path');
   const filter = page.getByRole('searchbox', { name: 'Filter by road name' });
   await filter.fill('  SyNtHeTiC  ');
@@ -230,9 +260,21 @@ test('roadway review groups, filters, highlights and removes an individual stret
   await filter.fill('no such road');
   await expect(page.getByText('No road names match your filter.')).toBeVisible();
   await filter.fill('Synthetic');
+  const all = roads.getByRole('checkbox', { name: 'Include all stretches for Synthetic roadway' });
+  const reviewed = page.getByRole('checkbox', { name: /I reviewed the boundary/ });
+  await reviewed.check();
+  await expect(all).toBeChecked();
+  await all.click();
+  await expect(group).toContainText('0 of 2 included');
+  await expect(reviewed).not.toBeChecked();
+  await expect(stretches).toBeHidden();
+  await all.click();
+  await expect(group).toContainText('2 of 2 included');
+  await group.press('Enter');
+  await expect(group).toHaveAttribute('aria-expanded', 'true');
+  await expect(stretches.getByRole('listitem')).toHaveCount(2);
   const first = page.getByRole('checkbox', { name: 'Include Synthetic roadway · Stretch 1' });
   const second = page.getByRole('checkbox', { name: 'Include Synthetic roadway · Stretch 2' });
-  const reviewed = page.getByRole('checkbox', { name: /I reviewed the boundary/ });
   await reviewed.check();
   const show = page.getByRole('button', { name: 'Show Synthetic roadway · Stretch 2 on map' });
   await show.press('Enter');
@@ -250,6 +292,8 @@ test('roadway review groups, filters, highlights and removes an individual stret
   }).toPass();
   await page.getByRole('button', { name: 'Remove from required roads' }).click();
   await expect(second).not.toBeChecked();
+  await expect(all).toHaveJSProperty('indeterminate', true);
+  await expect(group).toContainText('1 of 2 included');
   await expect(first).toBeChecked();
   await expect(reviewed).not.toBeChecked();
   await expect(page.getByText('Synthetic roadway · Stretch 2 · Removed')).toBeVisible();

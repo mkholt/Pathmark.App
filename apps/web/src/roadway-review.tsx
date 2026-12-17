@@ -1,6 +1,15 @@
 import { useState } from 'react';
-import { ActionIcon, Checkbox, Group, Stack, Text, TextInput, Title } from '@mantine/core';
-import { LocateFixed, Search } from 'lucide-react';
+import {
+  ActionIcon,
+  Checkbox,
+  Group,
+  Stack,
+  Text,
+  TextInput,
+  Title,
+  UnstyledButton,
+} from '@mantine/core';
+import { ChevronDown, ChevronRight, LocateFixed, Search } from 'lucide-react';
 import type { Coordinate } from '@pathmark/maps/boundary';
 import type { RouterOutputs } from './client';
 
@@ -49,10 +58,11 @@ export function RoadwayReview({
   selected: ReadonlySet<string>;
   highlighted?: string;
   disabled: boolean;
-  selectRoad: (id: string, included: boolean) => void;
+  selectRoad: (ids: string[], included: boolean) => void;
   showRoad: (road: DraftRoad) => void;
 }) {
   const [filter, setFilter] = useState('');
+  const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   const query = roadName(filter);
   const visible = groups.filter(({ name }) => roadName(name).includes(query));
   const renderStretch = ({
@@ -68,7 +78,7 @@ export function RoadwayReview({
         checked={selected.has(road.id)}
         label={label}
         description={`${road.highway} · ${road.lengthM.toFixed(0)} m eligible${road.warning ? ` · ${road.warning}` : ''}`}
-        onChange={(event) => selectRoad(road.id, event.currentTarget.checked)}
+        onChange={(event) => selectRoad([road.id], event.currentTarget.checked)}
       />
       <ActionIcon
         variant={highlighted === road.id ? 'light' : 'default'}
@@ -105,22 +115,60 @@ export function RoadwayReview({
       />
       {visible.length ? (
         <ul role="list" className="roadway-groups" aria-label="Roads">
-          {visible.map(({ name, stretches }) => (
-            <li key={name}>
-              {stretches.length === 1 ? (
-                renderStretch(stretches[0])
-              ) : (
-                <>
-                  <Text fw={600}>{name}</Text>
+          {visible.map(({ name, stretches }) => {
+            const count = stretches.filter(({ road }) => selected.has(road.id)).length;
+            const all = count === stretches.length;
+            const open = expanded.has(name);
+            const Chevron = open ? ChevronDown : ChevronRight;
+            return (
+              <li key={name}>
+                <Group wrap="nowrap" gap="xs" align="center">
+                  <Checkbox
+                    className="roadway-group-toggle"
+                    aria-label={`Include all stretches for ${name}`}
+                    checked={all}
+                    indeterminate={count > 0 && !all}
+                    disabled={disabled}
+                    onChange={() =>
+                      selectRoad(
+                        stretches.map(({ road }) => road.id),
+                        !all,
+                      )
+                    }
+                  />
+                  <UnstyledButton
+                    className="roadway-group-expand"
+                    aria-expanded={open}
+                    onClick={() =>
+                      setExpanded((groups) => {
+                        const next = new Set(groups);
+                        if (next.has(name)) next.delete(name);
+                        else next.add(name);
+                        return next;
+                      })
+                    }
+                  >
+                    <Chevron size={18} aria-hidden="true" />
+                    <span>
+                      <Text component="span" fw={600}>
+                        {name}
+                      </Text>{' '}
+                      <Text component="span" size="sm" c="dimmed">
+                        {count} of {stretches.length} included
+                      </Text>
+                    </span>
+                  </UnstyledButton>
+                </Group>
+                {open && (
                   <ul role="list" className="roadway-stretches" aria-label={`${name} stretches`}>
                     {stretches.map((stretch) => (
                       <li key={stretch.road.id}>{renderStretch(stretch)}</li>
                     ))}
                   </ul>
-                </>
-              )}
-            </li>
-          ))}
+                )}
+              </li>
+            );
+          })}
         </ul>
       ) : (
         <Text size="sm" role="status">

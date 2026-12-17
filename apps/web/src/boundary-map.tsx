@@ -75,7 +75,9 @@ export function BoundaryMap({
   const vertices = rings[active];
   const issue = areaBoundaryError(rings);
   const remainingVertices = MAX_BOUNDARY_VERTICES - boundaryVertexCount(rings);
-  const [choice, setChoice] = useState<{ tool: Tool; roads?: DraftRoad[] }>({ tool: 'points' });
+  const [choice, setChoice] = useState<{ tool: Tool; roads?: DraftRoad[] }>({
+    tool: rings[0].length ? 'pan' : 'points',
+  });
   // A newly loaded draft opens in Select mode so clicking a road cannot edit the boundary.
   const tool = roads && choice.roads !== roads ? 'pan' : choice.tool;
   const [history, setHistory] = useState<Edit[]>([]);

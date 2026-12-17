@@ -22,6 +22,10 @@ This register separates implemented software from deployment and field acceptanc
   after explicit review. Files and raw coordinates are not sent to the backend. This does not establish field accuracy.
 - Manual coverage: walkers and admins can search by road name and select required roadway sections in the browser Maps workspace. Road search uses names saved with the reviewed map. Maps without saved road names still support map and section-list selection.
   Manual entries contribute to shared coverage for the selected map version and can be removed separately from GPS receipts.
+- Web map management: map creators and admins can export shared covered section IDs, lengths and roadway geometry as JSON,
+  grouped by graph version, without GPS recordings or contributor details. Deleting a map removes all its
+  shared coverage, drafts, version assignments, invitations and access. It does not delete private walk
+  records; a hidden map label is retained until the last such record is removed. Immutable graph packages remain in the store.
 - Repeat coverage: active area walks warn about fully marked areas or confirmed overlap with shared
   roadway sections saved at Start. One on-device Android alert per walk is on by default; walkers can
   mute it for one walk or for all walks on this device. Native delivery, including while locked,
@@ -33,8 +37,10 @@ This register separates implemented software from deployment and field acceptanc
   GeoJSON import also accepts inner rings. Earlier map versions are unchanged; use the updated app to open a new
   map with exclusions. The web editor shows drawing modes and the active outline above the map,
   reveals point actions on selection, and supports undo for in-session boundary edits. After import, the web
-  review groups eligible stretches by road name and filters the list by name. A stretch can be highlighted from
-  the list or removed from the draft requirements on the map. Removed stretches can be restored before saving.
+  review groups eligible stretches by road name and filters the list by name. Groups start collapsed and can
+  be toggled as a whole or expanded to review individual stretches. “Set up area” opens and focuses the saved
+  draft, or the reviewed boundary when no current draft exists. Changes to reviewed geometry require a fresh
+  road import and review.
 - API stderr has redacted JSON events for area import, publication and unexpected HTTP failures,
   plus one-minute counts of routine publication, coverage, sign-in and rate-limit rejections.
   A server-only registry controls diagnostic codes and generates the operator reference. Automatic

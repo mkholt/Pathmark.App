@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, useRef } from 'react';
+import { useCallback, useMemo, useState, useRef } from 'react';
 import { Button, Checkbox, FileInput, Group, Stack, Text, Textarea } from '@mantine/core';
 import {
   areaBoundaryError,
@@ -8,13 +8,31 @@ import {
 } from '@pathmark/maps/boundary';
 import { useApi, useAction, useResource } from './api';
 import type { MapView, RouterOutputs } from './client';
-import { Failure } from './components';
+import { Failure, Loading } from './components';
 import { BoundaryMap } from './boundary-map';
-import { inSnapshotExtent } from './boundary-edit';
+import { areaViewportExtent, inSnapshotExtent } from './boundary-edit';
 import { groupRoadways, roadwayLines, RoadwayReview } from './roadway-review';
 export function AreaSetup({ map, saved }: { map: MapView; saved: () => void }) {
+  const api = useApi();
+  const area = useResource(
+    useCallback((signal) => api.getMapEditorArea.query({ id: map.id }, { signal }), [api, map.id]),
+  );
+  if (area.loading) return <Loading />;
+  if (!area.data) return <Failure message={area.error} retry={area.reload} />;
+  return <AreaEditor map={map} saved={saved} initialArea={area.data} />;
+}
+
+function AreaEditor({
+  map,
+  saved,
+  initialArea,
+}: {
+  map: MapView;
+  saved: () => void;
+  initialArea: RouterOutputs['getMapEditorArea'];
+}) {
   const fileVersion = useRef(0);
-  const edited = useRef(false);
+  const initialRings = initialArea.rings;
   const [reading, setReading] = useState(false);
   const api = useApi(),
     action = useAction();
@@ -24,51 +42,37 @@ export function AreaSetup({ map, saved }: { map: MapView; saved: () => void }) {
       [api, map.id],
     ),
   );
-  const [mapFocus, setMapFocus] = useState<Coordinate[]>();
-  const [rings, setRings] = useState<Coordinate[][]>([[]]),
+  const [mapFocus, setMapFocus] = useState<Coordinate[] | undefined>(initialRings?.[0]);
+  const [rings, setRings] = useState<Coordinate[][]>(initialRings ?? [[]]),
     [json, setJson] = useState(''),
     [message, setMessage] = useState(''),
     [xml, setXml] = useState<string>();
   const reviewMap = useRef<HTMLDivElement>(null);
-  const [draft, setDraft] = useState<RouterOutputs['getMapDraft']>(null),
-    [selected, setSelected] = useState<Set<string>>(() => new Set()),
+  const [draft, setDraft] = useState(initialArea.draft),
+    [selected, setSelected] = useState(
+      () =>
+        new Set(initialArea.draft?.roads.filter((r) => r.eligible && r.selected).map((r) => r.id)),
+    ),
     [highlighted, setHighlighted] = useState<string>(),
     [reviewed, setReviewed] = useState(false);
   const groups = useMemo(() => (draft ? groupRoadways(draft.roads) : []), [draft]);
   const activeStretch = groups
     .flatMap((group) => group.stretches)
     .find(({ road }) => road.id === highlighted);
-  const selectRoad = (id: string, included: boolean) => {
+  const selectRoad = (roadIds: string[], included: boolean) => {
     if (action.busy) return;
     setSelected((ids) => {
       const next = new Set(ids);
-      if (included) next.add(id);
-      else next.delete(id);
+      for (const id of roadIds) {
+        if (included) next.add(id);
+        else next.delete(id);
+      }
       return next;
     });
     setReviewed(false);
   };
-  useEffect(() => {
-    let active = true;
-    void api.getMapDraft
-      .query({ id: map.id })
-      .then((d) => {
-        if (active && d && !edited.current) {
-          setDraft(d);
-          const next = d.boundary.geometry.coordinates.map((ring) => ring.slice(0, -1));
-          setRings(next);
-          setMapFocus(next[0]);
-          setSelected(new Set(d.roads.filter((r) => r.eligible && r.selected).map((r) => r.id)));
-        }
-      })
-      .catch(() => undefined);
-    return () => {
-      active = false;
-    };
-  }, [api, map.id]);
   const change = (next: Coordinate[][]) => {
     if (action.busy) return;
-    edited.current = true;
     action.clearError();
     setRings(next);
     setDraft(null);
@@ -77,6 +81,10 @@ export function AreaSetup({ map, saved }: { map: MapView; saved: () => void }) {
     setReviewed(false);
   };
   const limit = extent.data;
+  const viewport = useMemo(
+    () => areaViewportExtent(limit, initialRings?.[0]),
+    [limit, initialRings],
+  );
   const outside =
     !!limit && rings.some((ring) => ring.some((point) => !inSnapshotExtent(point, limit)));
   const valid = !areaBoundaryError(rings) && !outside;
@@ -101,9 +109,9 @@ export function AreaSetup({ map, saved }: { map: MapView; saved: () => void }) {
         Draw a boundary up to 50 km². Add exclusions, then review the roadways before saving.
       </Text>
       <div className={draft ? 'area-roadway-review' : undefined}>
-        {limit ? (
+        {viewport ? (
           <BoundaryMap
-            extent={limit}
+            extent={viewport}
             focus={mapFocus}
             rings={rings}
             change={change}
@@ -125,7 +133,7 @@ export function AreaSetup({ map, saved }: { map: MapView; saved: () => void }) {
                       variant="default"
                       disabled={action.busy}
                       onClick={() =>
-                        selectRoad(activeStretch.road.id, !selected.has(activeStretch.road.id))
+                        selectRoad([activeStretch.road.id], !selected.has(activeStretch.road.id))
                       }
                     >
                       {selected.has(activeStretch.road.id)
@@ -166,6 +174,12 @@ export function AreaSetup({ map, saved }: { map: MapView; saved: () => void }) {
           />
         )}
       </div>
+      {viewport && !limit && !extent.loading && (
+        <Failure
+          message="The regional road data is unavailable. You can still view the saved boundary or import an OSM file."
+          retry={extent.reload}
+        />
+      )}
       {outside && (
         <Failure message="Move or replace the boundary points outside the snapshot extent before loading roads." />
       )}

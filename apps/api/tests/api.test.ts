@@ -528,3 +528,100 @@ test('manual coverage is version-bound, private by entry and combined with GPS c
     f.store.close();
   }
 });
+
+test('map managers export aggregate coverage by version and delete only the target map', async () => {
+  const f = fixture();
+  try {
+    const graph = samplePacket.descriptor;
+    const map = await f.a.createMap({ name: 'Exportable map', graphId: graph.id });
+    const other = await f.a.createMap({ name: 'Other map', graphId: graph.id });
+    const target = { id: map.id };
+    await assert.rejects(f.b.exportMapCoverage(target), isCode('NOT_FOUND'));
+    const invite = await f.a.createInvite(target);
+    await f.b.joinMap({ token: invite.token });
+    await assert.rejects(f.b.exportMapCoverage(target), isCode('NOT_FOUND'));
+    await assert.rejects(f.b.deleteMap(target), isCode('NOT_FOUND'));
+    await assert.rejects(f.b.getMapEditorArea(target), isCode('NOT_FOUND'));
+    const badOrigin = appRouter.createCaller({
+      ...f.context(f.alice),
+      origin: 'https://other.invalid',
+    });
+    const noCsrf = appRouter.createCaller({ ...f.context(f.alice), csrfHeader: undefined });
+    await assert.rejects(badOrigin.deleteMap(target), isCode('FORBIDDEN'));
+    await assert.rejects(noCsrf.deleteMap(target), isCode('FORBIDDEN'));
+    const walk = await f.b.createWalk({ ...target, name: 'Private walk' });
+    const [gpsId, manualId] = samplePacket.matcher.requiredChunkIds;
+    const submission = {
+      mapId: map.id,
+      graphId: graph.id,
+      graphFingerprint: graph.graphFingerprint,
+      policyFingerprint: graph.policyFingerprint,
+      settingsFingerprint: graph.settingsFingerprint,
+      localWalkId: 'synthetic-gps',
+      startedAtMs: 1000,
+      stoppedAtMs: 2000,
+      confirmedChunkIds: [gpsId],
+    };
+    await f.b.submitCoverage(submission);
+    await f.b.addManualCoverage({
+      mapId: map.id,
+      graphId: graph.id,
+      entryId: '00000000-0000-4000-8000-000000000051',
+      chunkIds: [gpsId, manualId],
+    });
+    const replacement = { ...graph, id: 'synthetic-replacement' };
+    f.store.registerGraph({ ...samplePacket, descriptor: replacement }, true);
+    await f.a.assignMapGraph({ ...target, graphId: replacement.id });
+
+    const data = await f.a.exportMapCoverage(target);
+    assert.equal(data.schemaVersion, 1);
+    assert.deepEqual(data.map, { id: map.id, name: map.name });
+    assert.equal(data.currentGraphId, replacement.id);
+    assert.equal(data.versions.length, 2);
+    assert.deepEqual(data.versions.find((v) => v.graph.id === graph.id)?.coveredChunkIds, [
+      gpsId,
+      manualId,
+    ]);
+    assert.deepEqual(data.versions.find((v) => v.graph.id === replacement.id)?.coveredChunkIds, [
+      gpsId,
+    ]);
+    assert.ok(data.versions.every((v) => v.coveredLengthM > 0));
+    assert.deepEqual((await f.root.exportMapCoverage(target)).versions, data.versions);
+    assert.deepEqual(
+      data.versions.find((v) => v.graph.id === graph.id)?.coveredRoadways.features,
+      samplePacket.overlay.pieces.features.filter((f) =>
+        [gpsId, manualId].includes(f.properties.chunkId),
+      ),
+    );
+    assert.doesNotMatch(JSON.stringify(data), /synthetic-gps|Private walk|accountId|receivedAt/);
+    assert.deepEqual(
+      (await f.a.exportMapCoverage({ id: other.id })).versions[0].coveredChunkIds,
+      [],
+    );
+
+    await f.a.deleteMap(target);
+    assert.deepEqual(
+      (await f.root.listMaps()).map((m) => m.id),
+      [other.id],
+    );
+    assert.deepEqual(await f.b.listMaps(), []);
+    assert.equal((await f.b.listWalks())[0].id, walk.id);
+    assert.deepEqual(await f.a.listWalks(), []);
+    assert.deepEqual(await f.b.listCoverageWalks(), []);
+    assert.equal(f.store.hasMapVersion(map.id, graph.id), false);
+    assert.equal(f.store.mapGraph(map.id), null);
+    assert.deepEqual(f.store.coverage(map.id, graph), []);
+    assert.deepEqual(f.store.manualCoverageEntries(f.admin, map.id), []);
+    await assert.rejects(f.b.joinMap({ token: invite.token }), isCode('NOT_FOUND'));
+    await assert.rejects(f.b.submitCoverage(submission), isCode('NOT_FOUND'));
+    await assert.rejects(f.root.getMapBundle(target), isCode('NOT_FOUND'));
+    await assert.rejects(f.root.exportMapCoverage(target), isCode('NOT_FOUND'));
+    await assert.rejects(f.root.deleteMap(target), isCode('NOT_FOUND'));
+    await f.b.deleteWalk({ id: walk.id });
+    assert.equal(f.store.db.prepare('SELECT id FROM maps WHERE id=?').get(map.id), undefined);
+    await f.root.deleteMap({ id: other.id });
+    assert.deepEqual(await f.root.listMaps(), []);
+  } finally {
+    f.store.close();
+  }
+});
