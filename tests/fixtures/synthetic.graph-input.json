@@ -1,0 +1,70 @@
+{
+  "schemaVersion": 1,
+  "metricSrid": 25832,
+  "source": {
+    "kind": "synthetic",
+    "timestamp": "2026-10-14T00:00:00Z",
+    "sha256": "c476e09dd54555948c28f4417219687b264b507a8f8a0684b9ab9e5d0811e416",
+    "license": "CC0-1.0 (synthetic test data only)",
+    "attribution": "Pathmark synthetic fixture; not an OSM import"
+  },
+  "boundaryReview": "synthetic",
+  "edges": [
+    {
+      "key": "main",
+      "from": "a",
+      "to": "b",
+      "geometry": [
+        [600000, 6250000],
+        [600120, 6250000]
+      ],
+      "required": true,
+      "forwardAllowed": true,
+      "backwardAllowed": true,
+      "startKind": "boundary",
+      "endKind": "junction"
+    },
+    {
+      "key": "parallel",
+      "from": "c",
+      "to": "d",
+      "geometry": [
+        [600000, 6250020],
+        [600120, 6250020]
+      ],
+      "required": true,
+      "forwardAllowed": true,
+      "backwardAllowed": true,
+      "startKind": "boundary",
+      "endKind": "boundary"
+    },
+    {
+      "key": "side",
+      "from": "b",
+      "to": "e",
+      "geometry": [
+        [600120, 6250000],
+        [600120, 6249992]
+      ],
+      "required": true,
+      "forwardAllowed": true,
+      "backwardAllowed": true,
+      "startKind": "junction",
+      "endKind": "dead-end"
+    },
+    {
+      "key": "context",
+      "from": "a",
+      "to": "outside",
+      "geometry": [
+        [600000, 6250000],
+        [599955, 6250000]
+      ],
+      "required": false,
+      "forwardAllowed": true,
+      "backwardAllowed": true,
+      "startKind": "junction",
+      "endKind": "context"
+    }
+  ]
+}

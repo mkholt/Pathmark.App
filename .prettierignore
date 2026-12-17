@@ -1,0 +1,17 @@
+node_modules/
+.pnpm-store/
+artifacts/
+builds/
+spec/
+docs/
+pnpm-lock.yaml
+apps/mobile/android/
+**/android/build/
+**/.gradle/
+**/.expo/
+**/expo-env.d.ts
+apps/web/dist/
+apps/web/.prerender/
+apps/review/dist/
+
+.data/

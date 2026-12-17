@@ -1,0 +1,444 @@
+@import '@pathmark/brand/palette.css';
+body {
+  margin: 0;
+}
+.public-site * {
+  box-sizing: border-box;
+}
+.public-site {
+  scroll-behavior: smooth;
+}
+.public-site {
+  margin: 0;
+  background: var(--pathmark-background);
+  color: var(--pathmark-text);
+  font-family:
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    sans-serif;
+  line-height: 1.65;
+}
+.public-site a {
+  color: inherit;
+  text-underline-offset: 4px;
+}
+.public-site a:hover {
+  color: var(--pathmark-green);
+}
+.public-site a:focus-visible,
+.public-site button:focus-visible {
+  outline: 3px solid var(--pathmark-amber);
+  outline-offset: 5px;
+}
+.public-site h1,
+.public-site h2,
+.public-site h3,
+.public-site p {
+  margin-top: 0;
+}
+.public-site h1,
+.public-site h2,
+.public-site h3 {
+  line-height: 1.12;
+  letter-spacing: -0.035em;
+}
+.public-site h1 {
+  font-size: clamp(2.6rem, 5.6vw, 4.9rem);
+  font-weight: 650;
+}
+.public-site h2 {
+  font-size: clamp(2rem, 3.5vw, 3rem);
+  font-weight: 620;
+}
+.public-site h3 {
+  font-size: 1.35rem;
+}
+.public-site .header,
+.public-site main,
+.public-site footer {
+  max-width: 1180px;
+  margin: auto;
+}
+.public-site .header {
+  padding: 26px 32px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 24px;
+}
+.public-site .brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  text-decoration: none;
+  font-size: 1.45rem;
+  font-weight: 700;
+  color: var(--pathmark-ink);
+}
+.public-site .header nav,
+.public-site footer nav {
+  display: flex;
+  gap: 24px;
+  flex-wrap: wrap;
+  font-size: 0.94rem;
+}
+.public-site .header nav a {
+  text-decoration: none;
+}
+.public-site .header nav a[aria-current='page'] {
+  text-decoration: underline;
+  font-weight: 600;
+}
+.public-site main {
+  padding: 0 32px;
+}
+.public-site main > section {
+  padding: 76px 0;
+}
+.public-site .hero {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr;
+  gap: 64px;
+  align-items: center;
+  min-height: 620px;
+}
+.public-site .eyebrow {
+  display: block;
+  font-size: 0.78rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  font-weight: 700;
+  color: #477557;
+  margin-bottom: 22px;
+}
+.public-site .lead {
+  font-size: 1.16rem;
+  max-width: 570px;
+  color: var(--pathmark-muted);
+  line-height: 1.7;
+}
+.public-site .actions {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  flex-wrap: wrap;
+  margin: 32px 0;
+}
+.public-site .button {
+  display: inline-flex;
+  gap: 24px;
+  background: var(--pathmark-ink);
+  color: white;
+  padding: 15px 22px;
+  border-radius: 6px;
+  text-decoration: none;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+.public-site .button:hover {
+  background: var(--pathmark-green);
+  color: white;
+}
+.public-site .text-link {
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+.public-site .status {
+  font-size: 0.82rem;
+  color: #677367;
+  display: flex;
+  gap: 9px;
+  align-items: center;
+}
+.public-site .status span {
+  width: 7px;
+  height: 7px;
+  background: var(--pathmark-amber);
+  border-radius: 50%;
+}
+.public-site .map-card {
+  background: #e6ecdf;
+  border: 1px solid #d4dece;
+  border-radius: 20px;
+  overflow: hidden;
+  transform: rotate(2deg);
+  box-shadow: 0 20px 60px #183d2a12;
+}
+.public-site .map-top {
+  display: flex;
+  justify-content: space-between;
+  padding: 20px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  gap: 12px;
+}
+.public-site .illustration-label {
+  font-size: 0.7rem;
+  color: #677367;
+}
+.public-site .map-card svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.public-site .legend {
+  padding: 20px;
+  display: flex;
+  gap: 20px;
+  font-size: 0.74rem;
+}
+.public-site .legend span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.public-site .legend i {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+  background: #a8b1a2;
+}
+.public-site .legend i.covered {
+  background: var(--pathmark-green);
+}
+.public-site #about {
+  border-top: 1px solid var(--pathmark-border);
+}
+.public-site .cards {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 40px;
+  margin-top: 48px;
+}
+.public-site .cards p {
+  color: #627066;
+  font-size: 0.96rem;
+}
+.public-site .number {
+  display: block;
+  color: #92a58d;
+  font-size: 0.82rem;
+  margin-bottom: 22px;
+}
+.public-site .privacy-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 48px;
+  background: var(--pathmark-surface);
+  border-radius: var(--pathmark-radius-card);
+  padding: 42px !important;
+}
+.public-site .privacy-strip h2 {
+  font-size: 2rem;
+}
+.public-site .privacy-strip p {
+  max-width: 650px;
+  margin-bottom: 0;
+}
+.public-site .privacy-strip .text-link {
+  white-space: nowrap;
+}
+.public-site .contact-section {
+  max-width: 780px;
+}
+.public-site .contact-section p {
+  color: #627066;
+}
+.public-site .document {
+  max-width: 800px;
+  margin: auto;
+  padding: 64px 0 80px;
+}
+.public-site .document h1 {
+  font-size: clamp(2.5rem, 5vw, 4rem);
+}
+.public-site .document h2 {
+  font-size: 1.6rem;
+  margin-bottom: 20px;
+}
+.public-site .document section {
+  padding-top: 34px;
+  scroll-margin-top: 20px;
+}
+.public-site .document p {
+  color: #4f6054;
+}
+.public-site .updated {
+  font-size: 0.85rem;
+  color: #6a786d;
+}
+.public-site .contents {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  padding: 22px 0;
+  border-top: 1px solid var(--pathmark-border);
+  border-bottom: 1px solid var(--pathmark-border);
+  font-size: 0.85rem;
+}
+.public-site footer {
+  padding: 42px 32px;
+  border-top: 1px solid var(--pathmark-border);
+  font-size: 0.85rem;
+  color: #627066;
+}
+.public-site footer .brand {
+  font-size: 1.15rem;
+}
+.public-site footer p {
+  margin: 20px 0 18px;
+}
+.public-site footer small {
+  display: block;
+  margin-top: 24px;
+}
+.public-site .skip {
+  position: absolute;
+  left: 16px;
+  top: -80px;
+  background: white;
+  padding: var(--pathmark-space-md);
+  z-index: 10;
+}
+.public-site .skip:focus {
+  top: 16px;
+}
+.public-site .draft-banner {
+  padding: 9px 24px;
+  background: #fff0ce;
+  color: #694e22;
+  text-align: center;
+  font-size: 0.8rem;
+}
+.public-site .draft {
+  padding: 15px;
+  background: #fff0ce;
+  border-left: 3px solid var(--pathmark-amber);
+}
+.public-site ::selection {
+  background: #d8e6d0;
+}
+@media (max-width: 800px) {
+  .public-site .hero {
+    grid-template-columns: 1fr;
+    gap: 36px;
+    min-height: auto;
+  }
+  .public-site .map-card {
+    max-width: 460px;
+    transform: none;
+  }
+  .public-site .cards {
+    grid-template-columns: 1fr;
+    gap: 22px;
+  }
+  .public-site .privacy-strip {
+    display: block;
+  }
+  .public-site .privacy-strip .text-link {
+    display: block;
+    margin-top: 24px;
+  }
+  .public-site .header {
+    align-items: flex-start;
+  }
+  .public-site .header nav {
+    gap: 12px 20px;
+    font-size: 0.82rem;
+  }
+  .public-site .header,
+  .public-site main,
+  .public-site footer {
+    padding-left: 22px;
+    padding-right: 22px;
+  }
+  .public-site main > section {
+    padding: 48px 0;
+  }
+  .public-site .privacy-strip {
+    padding: 26px !important;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .public-site {
+    scroll-behavior: auto;
+  }
+}
+/* Allow grid/flex contents to shrink on narrow phones rather than overflow. */
+.public-site .hero > div {
+  min-width: 0;
+}
+.public-site .map-card {
+  min-width: 0;
+  max-width: 100%;
+}
+@media (max-width: 540px) {
+  .public-site .header {
+    flex-direction: column;
+    gap: 18px;
+  }
+  .public-site .header nav {
+    width: 100%;
+    gap: 12px 18px;
+  }
+  .public-site .actions {
+    align-items: flex-start;
+    gap: 18px;
+  }
+  .public-site h1 {
+    font-size: 2.6rem;
+  }
+  .public-site .eyebrow {
+    letter-spacing: 0.1em;
+  }
+  .public-site .map-top {
+    flex-wrap: wrap;
+  }
+  .public-site .legend {
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 800px) {
+  .public-site .hero {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .public-site .hero > div,
+  .public-site .lead {
+    width: 100%;
+    max-width: 100%;
+  }
+  .public-site .actions {
+    flex-wrap: wrap;
+  }
+  .public-site .map-card svg {
+    max-width: 100%;
+  }
+}
+
+.public-site .map-card {
+  height: auto;
+}
+
+.public-site #android-setup {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--pathmark-space-xl);
+  border-bottom: 1px solid var(--pathmark-border);
+}
+.public-site #android-setup p {
+  overflow-wrap: anywhere;
+}
+.public-site .setup-qr {
+  max-width: 100%;
+  height: auto;
+}
+@media (max-width: 540px) {
+  .public-site #android-setup {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

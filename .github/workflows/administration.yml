@@ -1,0 +1,30 @@
+name: Administration checks
+on:
+  push:
+    # Feature branches are checked by the pull_request trigger.
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  administration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+      - name: Install locked dependencies
+        run: |
+          npm install --global pnpm@11.28.6 --ignore-scripts
+          pnpm install --frozen-lockfile
+      - name: Verify the production web build
+        run: pnpm web:build
+      - name: Browser workflows (synthetic data only)
+        run: |
+          pnpm --filter @pathmark/web exec playwright install --with-deps chromium
+          pnpm web:test

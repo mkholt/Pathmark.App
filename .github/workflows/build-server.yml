@@ -1,0 +1,71 @@
+name: Build server archive
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: downloadable-server-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  server:
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    environment: distribution
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      GOOGLE_WEB_CLIENT_ID: ${{ vars.GOOGLE_WEB_CLIENT_ID }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+      - name: Validate public build configuration
+        run: node tools/deployment/validate-config.ts server
+      - name: Install locked dependencies
+        run: |
+          npm install --global pnpm@11.28.6 --ignore-scripts
+          pnpm install --frozen-lockfile
+      - name: Check server and web sources
+        run: |
+          pnpm exec eslint apps/api apps/web tools/deployment --max-warnings=0
+          pnpm exec prettier --check "{apps/api,apps/web,tools/deployment}/**/*.{js,mjs,cjs,ts,tsx,json,yaml,yml}"
+          pnpm diagnostics:docs --check
+          pnpm --filter @pathmark/api typecheck
+          pnpm api:test
+          node --test tests/server-release.test.ts
+      - name: Compile and verify server and web
+        run: |
+          pnpm server:build
+          pnpm server:test
+      - name: Browser workflow checks
+        run: |
+          pnpm --filter @pathmark/web exec playwright install --with-deps chromium
+          pnpm web:test
+      - name: Archive ready-to-run server (preserve dependency links and modes)
+        run: |
+          tar -czf builds/pathmark-server.tar.gz -C builds/server .
+          smoke=$(mktemp -d "$RUNNER_TEMP/pathmark-extracted-XXXXXX")
+          tar -xzf builds/pathmark-server.tar.gz -C "$smoke"
+          node tools/deployment/check-server.ts "$smoke"
+          cd builds
+          sha256sum pathmark-server.tar.gz > pathmark-server-SHA256SUMS.txt
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26.x'
+      - name: Verify the same server archive works on Node 26
+        run: |
+          node --test tests/server-release.test.ts
+          smoke=$(mktemp -d "$RUNNER_TEMP/pathmark-extracted-node26-XXXXXX")
+          tar -xzf builds/pathmark-server.tar.gz -C "$smoke"
+          node tools/deployment/check-server.ts "$smoke"
+      - name: Upload compiled server
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pathmark-server-${{ github.run_id }}
+          path: |
+            builds/pathmark-server.tar.gz
+            builds/pathmark-server-SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 14

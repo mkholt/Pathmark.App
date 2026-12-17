@@ -1,0 +1,90 @@
+# Pathmark status and remaining validation
+
+This register separates implemented software from deployment and field acceptance. Passing automated checks does not validate live sign-in, device behavior, road-matching accuracy, or release operations.
+
+## Current implementation
+
+- Compiled server: site origin, operator name, public contact and OSM region are host settings, not
+  build inputs. The installer and updater require a valid region and carry forward saved values.
+  Systemd setup enables the nightly refresh timer by default. The server renders public pages, sitemap and Android setup at startup.
+
+- Android: Expo SDK 58, Router native Stack, SDK location/task services, SQLite, explicit Start and offline local Stop.
+  Stop can persist the lifecycle barrier without loading a map and reports registration and local save separately.
+- Identity: `dk.pathmark.app`, `pathmark` deep links and the maintained Pathmark roadmark launcher/adaptive/themed icons.
+- Android setup: the deployed homepage displays a QR code and manual server address. The app confirms
+  and saves the address before Google sign-in; APK builds no longer require it. Pending walks are scoped
+  to server and account without adopting unbound legacy records. Real Android camera-to-browser-to-app
+  handoff, address persistence across restart and live sign-in remain to be verified on a signed build.
+- Matching: conservative rolling HMM on immutable graph/policy/settings identities; confirmed roadway intervals/IDs only.
+- Sharing: finalized original-owner outbox, explicit submission and durably stored server receipts. Walk-specific
+  rejections do not block other eligible submissions. There is no raw GPS endpoint.
+- Web GPX reporting: Maps can match timestamped GPX tracks in the browser and share confirmed roadway IDs
+  after explicit review. Files and raw coordinates are not sent to the backend. This does not establish field accuracy.
+- Manual coverage: walkers and admins can search by road name and select required roadway sections in the browser Maps workspace. Road search uses names saved with the reviewed map. Maps without saved road names still support map and section-list selection.
+  Manual entries contribute to shared coverage for the selected map version and can be removed separately from GPS receipts.
+- Repeat coverage: active area walks warn about fully marked areas or confirmed overlap with shared
+  roadway sections saved at Start. One on-device Android alert per walk is on by default; walkers can
+  mute it for one walk or for all walks on this device. Native delivery, including while locked,
+  remains to be verified under COL-01.
+- The Android Debugging menu lets signed-in administrators opt into raw recording for their own consenting adult test walks. The ordinary area screen does not offer capture. Sealed recordings can be exported or deleted.
+- Backend/web: Node 24/Fastify/tRPC/Zod, Google verification/GIS login-CSRF, admin-granted closed-beta sign-in, map-scoped access and one unified web build. The compiled server and systemd installer support Node 24 and 26; workspace builds still use Node 24.
+- Area setup on web and mobile supports exclusions inside the outer boundary. Validation limits total vertices,
+  not the number of exclusions. Excluded roadway spans may remain matching context, not coverage targets. Web
+  GeoJSON import also accepts inner rings. Earlier map versions are unchanged; use the updated app to open a new
+  map with exclusions. The web editor shows drawing modes and the active outline above the map,
+  reveals point actions on selection, and supports undo for in-session boundary edits. After import, the web
+  review groups eligible stretches by road name and filters the list by name. A stretch can be highlighted from
+  the list or removed from the draft requirements on the map. Removed stretches can be restored before saving.
+- API stderr has redacted JSON events for area import, publication and unexpected HTTP failures,
+  plus one-minute counts of routine publication, coverage, sign-in and rate-limit rejections.
+  A server-only registry controls diagnostic codes and generates the operator reference. Automatic
+  road imports query a local spatial index for an operator-selected region with a 48-hour freshness limit. The optional
+  managed nightly job streams the snapshot through a disk-backed node lookup and indexes highway
+  geometry before publishing it. No live road-data endpoint is used. The full index build
+  and import on the target host still need a smoke test and timing measurements.
+- Builds: local native builds or GitHub downloadable server/APK artifacts; no EAS dependency.
+  The server archive carries public production settings and provides one-time host setup for the
+  database path. Private runtime settings stay off artifacts.
+
+The single-instance SQLite server is the current implementation, not an unimplemented placeholder. Moving to
+PostgreSQL/PostGIS or another multi-instance store requires a separately scoped decision and migration plan.
+A native spike explored collection and Stop behavior; the maintained app uses Expo SDK services and a TypeScript Stop service instead. See the [architecture decisions](decisions/) for rationale.
+
+## Verification
+
+Run `pnpm check` for lint, formatting, domain and API tests, and typechecks. Run `pnpm web:test` for browser workflows. Expo dependency checks, Expo Doctor, generated Android lint, and signed assembly cover build health. Record clean release and physical-device results separately. In particular, good agreement between rolling and offline matching on one recording does not establish field accuracy.
+
+## Remaining questions and validations
+
+| ID       | Scope / current state                                                                                                            | Evidence required to close it                                                                                                                                                                                                                                                                                                                                                                         |
+| -------- | -------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| AND-01   | New package, task/storage and launcher identity: source configured; physical install not yet verified.                           | Install the signed `dk.pathmark.app` APK; verify version/certificate, launcher appearance under round/square/themed masks, deep links, all requested permissions and no old custom runtime. Do not uninstall/clear the historical app merely to make installation work.                                                                                                                               |
+| AUTH-01  | Live Google sign-in on native/web, including the new Android package registration, remains unverified here.                      | Register `dk.pathmark.app` + the selected signing certificate and exact web origin, exercise sign-in/logout/rejected/expired tokens on deployed HTTPS and target phones. Browser provider stubs are not live Google evidence. Retest the GIS popup change in Edge and Firefox on deployed HTTPS.                                                                                                      |
+| COL-01   | Screen-closed/locked collection, SDK restoration, OEM/process-loss and battery behavior need current-package device evidence.    | Independent phone-locked/offline tests; verify callbacks and battery cost, explicit in-app Stop/provider unregistration, frozen post-Stop counts, final-tail complete/lost/abstained/retry states, and explicit Start after interruption. SDK registration is not proof of service liveness.                                                                                                          |
+| MATCH-01 | Roadway accuracy/useful recall and finite-lag confidence remain model-relative.                                                  | Held-out adult raw-phone recordings with independent visited/unvisited ground truth; stationary jitter, parallel road/path, adjacent-path positives, transverse crossings, junction/terminal and sampling-gap negatives. Quantify false markings and missing traversal, including sparse/correlated cadence and full-walk-versus-rolling discrepancies. Never tune solely to maximize covered counts. |
+| SHARE-01 | Field offline/outbox/original-owner and revoked-access behavior needs end-to-end phone/server confirmation.                      | Disconnect/restart/re-login, final-save failure, original-owner isolation, explicit retries, idempotent receipts and denied/revoked map access; ensure Stop never waits for sharing.                                                                                                                                                                                                                  |
+| RAW-01   | Private debug capture, export, and deletion need device verification.                                     | Verify unchecked per-walk consent, locked-screen callback capture, Stop sealing, private JSONL export/read-back, interrupted-write recovery, and deletion. Only the consenting adult tester’s own walk is in scope.                                                        |
+| SUP-01   | Family Link / supervised-device compatibility remains unvalidated.                                                               | Parent-approved identity/permissions and locked-screen/Stop checks on the intended supervised devices. Adult raw-recording consent does not authorize child capture.                                                                                                                                                                                                                                  |
+| OPS-01   | Real hosted GitHub artifact build/install and service operations remain unverified here.                                         | Run protected distribution with configured variables/secrets; download/checksum/extract/install; real HTTPS proxy, backup/restore and restart/persistence tests. Validate upgrade compatibility before rollback across schema changes.                                                                                                                                                                |
+| SEC-01   | Signing lifecycle and operational secrets need an owner/recovery procedure.                                                      | Choose preserved versus separately created key, secure backup/restore, least-privilege GitHub environment, verify certificate, record current-package distribution and revocation/incident plan. Keep signing material and credential logs out of source exports. |
+| DATA-01  | Closed-beta grants are implemented; broader account lifecycle (including revocation UI), withdrawal, audit/retention and storage migration remain open. | Agree who may enroll/create maps and the supported retention/deletion/admin requirements, implement/test migrations and withdrawal/backup policies, privacy/operational review. Do not infer these from prototype SQL tests.                                                                                                                                                                          |
+| UX-01    | Real-device layout/accessibility and operator/legal notices need review.                                                         | Target-device font scaling, TalkBack/contrast/navigation, clear Stop/final-save status, actual public operator/contact/retention/provider notices and live Google branding review.                                                                                                                                                                                                                    |
+
+## Optional / not required by current scope
+
+- Explicit branded splash-image options in `expo-splash-screen` 58.0.15 currently emit `android:windowSplashScreenBehavior` (API 33) into unqualified `values/styles.xml`, failing NewApi lint at minSdk 24. The build reproduced this before APK assembly. The app uses the SDK default splash path, with the Pathmark launcher/adaptive/themed icons and shared-ink theme intact. Revisit when a compatible SDK config fix exists; do not raise minSdk, hand-edit generated output or suppress lint merely for the optional splash customization.
+
+- Full offline basemap / PMTiles and a native-MVT delivery pipeline are optional enhancements, not blockers for
+  collection/matching. OpenFreeMap online is the selected default with attribution; the reviewed GeoJSON overlay
+  is not proof of native-MVT acceptance.
+- No notification action Stop, JavaScript-independent Stop, automatic boot-time Start or runtime-ID cancellation.
+  Do not remove RECEIVE_BOOT_COMPLETED: it is an Expo persisted-job prerequisite, not product auto-start permission.
+- No houses/mailbox/delivery-completion tracking. Only explicitly reviewed graph-bound adjacent-path intervals may
+  represent their corresponding roadway alignment; nearby paths do not mark every road.
+- No store submission, iOS implementation, automatic telemetry or EAS build requirement has been introduced.
+
+## How to maintain status
+
+Record date, source revision, package/version/certificate, test method and outcome without raw coordinates, tokens or
+account identity. Link bounded evidence and mark the specific row, not a generic milestone. Keep unresolved/failed
+observations visible. Keep detailed field records and build identifiers private. Update this document with the non-identifying outcome and remaining validation gaps.

@@ -1,0 +1,15 @@
+{
+  "name": "@pathmark/graph-codec",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./matcher-bundle": "./src/matcher-bundle.ts",
+    "./projection": "./src/projection.ts",
+    "./types": "./src/types.ts"
+  },
+  "dependencies": {
+    "proj4": "2.22.0"
+  }
+}

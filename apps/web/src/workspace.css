@@ -1,0 +1,281 @@
+@import '@pathmark/brand/palette.css';
+:root {
+  color: var(--pathmark-text);
+  background: var(--pathmark-background);
+}
+body {
+  margin: 0;
+}
+.mantine-AppShell-main {
+  background: var(--pathmark-background);
+}
+.mantine-AppShell-header,
+.mantine-AppShell-navbar {
+  border-color: var(--pathmark-border);
+}
+
+.eyebrow {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.13em;
+  color: var(--pathmark-muted);
+}
+.workspace-link {
+  border-radius: var(--pathmark-radius-control);
+  padding: var(--pathmark-space-md);
+}
+
+.sign-in-grid {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr;
+  gap: 70px;
+  align-items: center;
+  min-height: 75vh;
+}
+.welcome-title {
+  font-size: clamp(42px, 6vw, 70px);
+  line-height: 1.08;
+  letter-spacing: -0.045em;
+  color: var(--pathmark-ink);
+}
+.sign-in-card {
+  box-shadow: 0 12px 44px #173d2b08;
+}
+.empty-state {
+  padding: 60px 24px;
+  background: white;
+  border: 1px dashed #d5dfd4;
+  border-radius: 14px;
+}
+.map-card {
+  height: 100%;
+  border-color: var(--pathmark-border);
+}
+.stat-card {
+  border-color: var(--pathmark-border);
+}
+.invite-code {
+  font-family: ui-monospace, monospace;
+  word-break: break-all;
+  user-select: all;
+  padding: 14px;
+  background: var(--pathmark-surface);
+  border-radius: var(--pathmark-radius-control);
+}
+@media (max-width: 760px) {
+  .sign-in-grid {
+    grid-template-columns: 1fr;
+    gap: 32px;
+    padding-top: 56px;
+    padding-bottom: 32px;
+  }
+}
+
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible {
+  outline-color: var(--pathmark-amber);
+}
+
+.boundary-vertex,
+.boundary-rectangle-corner {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.boundary-vertex {
+  cursor: grab;
+}
+.boundary-vertex:active {
+  cursor: grabbing;
+}
+/* MapLibre restores inline pointer events after a press; placement must hit the map instead. */
+[data-placement='true'] .boundary-vertex {
+  pointer-events: none !important;
+}
+.boundary-vertex::after,
+.boundary-rectangle-corner::after {
+  content: '';
+  width: 13px;
+  height: 13px;
+  border: 2px solid white;
+  border-radius: 50%;
+  background: var(--boundary-point-color);
+  box-shadow: 0 0 0 1px var(--boundary-point-color);
+}
+.boundary-vertex[aria-pressed='true']::after,
+.boundary-vertex:focus-visible::after {
+  outline: 3px solid var(--pathmark-color-focus);
+  outline-offset: 2px;
+}
+.boundary-rectangle-corner {
+  pointer-events: none;
+}
+@media (pointer: coarse) {
+  .boundary-vertex {
+    width: var(--pathmark-target-web);
+    height: var(--pathmark-target-web);
+  }
+}
+
+.area-editor-frame {
+  --modal-y-offset: 2.5dvh;
+}
+.area-editor-dialog {
+  --mantine-color-dimmed: var(--pathmark-muted);
+}
+.area-editor-dialog .mantine-Modal-header {
+  padding-block: var(--pathmark-space-sm);
+}
+.area-editor-dialog .mantine-Modal-title {
+  color: var(--pathmark-ink);
+  font-size: var(--pathmark-type-section);
+  font-weight: 650;
+}
+.area-editor-dialog .mantine-Modal-close,
+.area-editor-dialog .mantine-Button-root,
+.area-editor-dialog .mantine-ActionIcon-root,
+.area-editor-dialog .mantine-NativeSelect-input {
+  min-height: var(--pathmark-target-web);
+}
+.area-editor-dialog .mantine-Modal-close,
+.area-editor-dialog .mantine-ActionIcon-root {
+  min-width: var(--pathmark-target-web);
+}
+.boundary-map-canvas {
+  height: clamp(23rem, 62dvh, 52rem);
+  overflow: hidden;
+  border: 1px solid var(--pathmark-border);
+  border-radius: var(--pathmark-radius-card);
+  background: var(--pathmark-background);
+}
+.boundary-map-canvas[data-drawing='true'] .maplibregl-canvas {
+  cursor: crosshair;
+}
+.boundary-point-actions {
+  padding: var(--pathmark-space-xs);
+  border-radius: var(--pathmark-radius-card);
+  background: var(--pathmark-color-surfaceSubtle);
+}
+.boundary-map-options {
+  margin-inline-start: auto;
+}
+.boundary-ring-select {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+@media (max-width: 25rem) {
+  .boundary-tools .mantine-Button-root,
+  .boundary-outlines .mantine-Button-root {
+    padding-inline: var(--pathmark-space-sm);
+  }
+  .boundary-tools .mantine-Button-section,
+  .boundary-outlines .mantine-Button-section {
+    display: none;
+  }
+}
+.area-editor-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  flex-wrap: wrap;
+  gap: var(--pathmark-space-sm);
+  border-top: 1px solid var(--pathmark-border);
+  padding-top: var(--pathmark-space-sm);
+}
+.area-editor-import {
+  flex: 1;
+  min-width: 0;
+}
+.area-editor-import[open] {
+  flex-basis: 100%;
+}
+.area-editor-footer > button {
+  margin-inline-start: auto;
+}
+.area-editor-import summary {
+  cursor: pointer;
+  width: fit-content;
+  min-height: var(--pathmark-target-web);
+  align-content: center;
+  color: var(--pathmark-ink);
+  font-size: var(--pathmark-type-detail);
+  font-weight: 600;
+}
+.area-editor-import summary:focus-visible {
+  outline: 2px solid var(--pathmark-amber);
+  outline-offset: 2px;
+}
+.area-editor-actions {
+  border-top: 1px solid var(--pathmark-border);
+  padding-top: var(--pathmark-space-md);
+}
+@media (max-width: 40rem) {
+  .area-editor-frame {
+    --modal-x-offset: 0px;
+    --modal-y-offset: 0px;
+  }
+  .area-editor-dialog {
+    min-height: 100dvh;
+    border-radius: 0;
+  }
+  .area-editor-dialog .mantine-Modal-header,
+  .area-editor-dialog .mantine-Modal-body {
+    padding-inline: var(--pathmark-space-md);
+  }
+  /* Keep the map still when the placement hint gets shorter. */
+  .boundary-tool-prompt {
+    min-height: 2lh;
+  }
+  .boundary-map-canvas {
+    height: clamp(18rem, 55dvh, 34rem);
+  }
+}
+
+.area-roadway-review {
+  display: grid;
+  gap: var(--pathmark-space-md);
+}
+.area-roadway-review > * {
+  min-width: 0;
+}
+.roadway-map-actions {
+  min-height: var(--pathmark-target-web);
+}
+.roadway-groups,
+.roadway-stretches {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.roadway-groups > li {
+  padding: var(--pathmark-space-xs);
+  border-bottom: 1px solid var(--pathmark-border);
+  overflow-wrap: anywhere;
+}
+.roadway-stretches {
+  padding-inline-start: var(--pathmark-space-md);
+}
+.roadway-stretch {
+  padding-block: var(--pathmark-space-xs);
+}
+.roadway-inclusion {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--pathmark-target-web);
+}
+@media (min-width: 56rem) {
+  .area-roadway-review {
+    grid-template-columns: minmax(0, 1fr) minmax(17rem, 23rem);
+    align-items: start;
+  }
+  .roadway-groups {
+    max-height: 58dvh;
+    overflow: auto;
+  }
+}

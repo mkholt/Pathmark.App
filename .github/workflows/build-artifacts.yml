@@ -1,0 +1,80 @@
+# Keep this workflow at its original path: its run number supplies the default Android version code.
+name: Build Android APK
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: downloadable-android-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  android:
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    environment: distribution
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      EXPO_NO_DOTENV: '1'
+      # Setup supplies the server address only. Keep the Google token audience fixed by the build.
+      EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: ${{ vars.GOOGLE_WEB_CLIENT_ID }}
+      EXPO_PUBLIC_BUILD_REVISION: ${{ vars.BUILD_REVISION || github.sha }}
+      PATHMARK_APP_VERSION: ${{ vars.APP_VERSION }}
+      PATHMARK_ANDROID_VERSION_CODE: ${{ vars.ANDROID_VERSION_CODE }}
+      PATHMARK_ANDROID_ARCHITECTURES: ${{ vars.ANDROID_ARCHITECTURES }}
+      PATHMARK_ANDROID_CERTIFICATE_SHA256: ${{ vars.ANDROID_SIGNING_CERTIFICATE_SHA256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+      - name: Set default update version code
+        shell: bash
+        run: |
+          if [ -z "$PATHMARK_ANDROID_VERSION_CODE" ]; then
+            echo "PATHMARK_ANDROID_VERSION_CODE=$((GITHUB_RUN_NUMBER + 12))" >> "$GITHUB_ENV"
+          fi
+      - name: Validate public build configuration
+        run: node tools/deployment/validate-config.ts android
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: microsoft
+          java-version: '17'
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+        with:
+          packages: platform-tools
+      - name: Install locked dependencies
+        run: |
+          npm install --global pnpm@11.28.6 --ignore-scripts
+          pnpm install --frozen-lockfile
+      - name: Check mobile sources and validate Expo
+        run: |
+          pnpm exec eslint apps/mobile tools/android --max-warnings=0
+          pnpm exec prettier --check "{apps/mobile,tools/android}/**/*.{js,mjs,cjs,ts,tsx,json,yaml,yml}"
+          pnpm --filter @pathmark/mobile typecheck
+          node tools/design/generate-app-icons.mjs --check
+          pnpm --filter @pathmark/mobile exec expo install --check
+          cd apps/mobile
+          pnpm dlx expo-doctor
+      - name: Install SDK and generate native project (no hand-edited Android)
+        run: |
+          bash tools/android/install-ci-sdk.sh "cmake;3.31.6"
+          pnpm --filter @pathmark/mobile prebuild
+      - name: Build and verify APK using the existing private signing key
+        env:
+          PATHMARK_ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_SIGNING_KEYSTORE_BASE64 }}
+          PATHMARK_ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_SIGNING_KEYSTORE_PASSWORD }}
+          PATHMARK_ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_SIGNING_KEY_ALIAS }}
+          PATHMARK_ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_SIGNING_KEY_PASSWORD }}
+        run: node tools/android/build-ci.ts
+      - name: Upload installable APK (never the keystore)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pathmark-android-${{ github.run_number }}
+          path: |
+            builds/android/pathmark-release.apk
+            builds/android/SHA256SUMS.txt
+            builds/android/build-info.json
+          if-no-files-found: error
+          retention-days: 14

@@ -1,0 +1,94 @@
+name: Repository checks
+on:
+  push:
+    # Feature branches are checked by the pull_request trigger.
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  # PR diffs are cumulative; each push only checks its own changes.
+  group: repository-checks-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
+jobs:
+  check:
+    name: Repository checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+      - name: Install pinned package manager
+        run: npm install --global pnpm@11.28.6 --ignore-scripts
+      - name: Install locked dependencies
+        run: pnpm install --frozen-lockfile --store-dir .pnpm-store
+      - name: Lint, formatting, strict TypeScript and synthetic replay checks
+        run: pnpm check
+  native-lint:
+    name: Expo Android lint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      # Keep the check reporting even when there is no need to set up Android.
+      - name: Check for changes that affect Expo Android lint
+        id: mobile-changes
+        env:
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: |
+          base=''
+          case "$GITHUB_EVENT_NAME" in
+            # Checkout uses the PR test merge; its first parent is the base snapshot.
+            pull_request) base=HEAD^1 ;;
+            push) base="$PUSH_BEFORE" ;;
+          esac
+
+          # Run lint for manual dispatches, new refs, or an unavailable diff base.
+          if [[ -n "$base" && "$base" != 0000000000000000000000000000000000000000 ]] &&
+            git diff --quiet --no-ext-diff --no-renames "$base" HEAD -- \
+              apps/mobile/ packages/ apps/api/package.json tools/android/ \
+              tools/deployment/build-config.cjs .github/workflows/checks.yml \
+              .node-version .npmrc package.json pnpm-lock.yaml pnpm-workspace.yaml; then
+            echo 'No changes affecting Expo Android lint.'
+            echo 'run=false' >> "$GITHUB_OUTPUT"
+          else
+            echo 'run=true' >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: steps.mobile-changes.outputs.run == 'true'
+        with:
+          node-version-file: .node-version
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        if: steps.mobile-changes.outputs.run == 'true'
+        with:
+          distribution: microsoft
+          java-version: '17'
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+        if: steps.mobile-changes.outputs.run == 'true'
+        with:
+          packages: platform-tools
+      - name: Install pinned package manager and dependencies
+        if: steps.mobile-changes.outputs.run == 'true'
+        run: |
+          npm install --global pnpm@11.28.6 --ignore-scripts
+          pnpm install --frozen-lockfile
+      - name: Install the native lint SDK matrix
+        if: steps.mobile-changes.outputs.run == 'true'
+        run: bash tools/android/install-ci-sdk.sh
+      - name: Generate Android from committed config
+        if: steps.mobile-changes.outputs.run == 'true'
+        run: pnpm --filter @pathmark/mobile prebuild
+      - name: Check Kotlin style and Android APIs (no signing)
+        if: steps.mobile-changes.outputs.run == 'true'
+        working-directory: apps/mobile/android
+        run: bash ../../../tools/android/retry-maven-rate-limit.sh ./gradlew :app:lintDebug --no-daemon --max-workers=2 --console=plain -PreactNativeArchitectures=arm64-v8a
+# Deliberately always runs: no path filter may bypass the required repository status.
+# No signing, field traces, secrets, PBF downloads, or deployment artifacts in PR builds.

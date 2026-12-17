@@ -1,0 +1,18 @@
+{
+  "name": "@pathmark/maps",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./boundary": "./src/boundary.ts",
+    "./server": "./src/osm-review.ts",
+    "./clipping": "./src/boundary-clipping.ts"
+  },
+  "dependencies": {
+    "@pathmark/graph-codec": "workspace:*",
+    "@pathmark/offline-matcher": "workspace:*",
+    "fast-xml-parser": "5.3.0",
+    "proj4": "2.22.0"
+  }
+}

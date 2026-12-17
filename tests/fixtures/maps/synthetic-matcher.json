@@ -1,0 +1,157 @@
+{
+  "schemaVersion": 1,
+  "status": "reviewed-local-matcher-not-published",
+  "graphFingerprint": "61b1b3d5eff4f032fbe31ff5c728974d4d1a57a30c1fceda927573c0b4809016",
+  "boundarySha256": "7024de2453bd199765bf58ec747838cfd4d9606a3ff1cae7c6e8f5dd117232c9",
+  "reviewedOn": "2000-01-01",
+  "requiredChunkIds": [
+    12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35,
+    36, 37, 38, 39, 40
+  ],
+  "graph": {
+    "schemaVersion": 1,
+    "generatorVersion": "m0-normalized-edges-v1",
+    "metricSrid": 25832,
+    "source": {
+      "kind": "synthetic",
+      "timestamp": "2000-01-01T00:00:00.000Z",
+      "sha256": "a1af862ef6ed80b0c20db9d96a5c846d5247bf6d9060c97cb306383674c7dc2f",
+      "license": "CC0-1.0",
+      "attribution": "Pathmark synthetic test geometry"
+    },
+    "boundaryReview": "synthetic",
+    "chunkLengthM": 15,
+    "edges": [
+      {
+        "id": 1,
+        "key": "adjacent-path",
+        "from": "p",
+        "to": "q",
+        "geometry": [
+          [500000, 10008],
+          [500150, 10008]
+        ],
+        "required": false,
+        "forwardAllowed": true,
+        "backwardAllowed": true,
+        "startKind": "junction",
+        "endKind": "junction",
+        "lengthM": 150
+      },
+      {
+        "id": 2,
+        "key": "crossing",
+        "from": "q",
+        "to": "b",
+        "geometry": [
+          [500150, 10008],
+          [500150, 10000]
+        ],
+        "required": false,
+        "forwardAllowed": true,
+        "backwardAllowed": true,
+        "startKind": "junction",
+        "endKind": "junction",
+        "lengthM": 8
+      },
+      {
+        "id": 3,
+        "key": "main-road",
+        "from": "a",
+        "to": "b",
+        "geometry": [
+          [500000, 10000],
+          [500150, 10000]
+        ],
+        "required": true,
+        "forwardAllowed": true,
+        "backwardAllowed": true,
+        "startKind": "junction",
+        "endKind": "junction",
+        "lengthM": 150
+      },
+      {
+        "id": 4,
+        "key": "parallel-road",
+        "from": "d",
+        "to": "e",
+        "geometry": [
+          [500000, 10030],
+          [500150, 10030]
+        ],
+        "required": true,
+        "forwardAllowed": true,
+        "backwardAllowed": true,
+        "startKind": "junction",
+        "endKind": "junction",
+        "lengthM": 150
+      },
+      {
+        "id": 5,
+        "key": "side-road",
+        "from": "b",
+        "to": "c",
+        "geometry": [
+          [500150, 10000],
+          [500150, 9940],
+          [500170, 9880]
+        ],
+        "required": true,
+        "forwardAllowed": true,
+        "backwardAllowed": true,
+        "startKind": "junction",
+        "endKind": "dead-end",
+        "lengthM": 123.24555320336759
+      }
+    ],
+    "chunks": [
+      { "id": 1, "edgeId": 1, "startM": 0, "endM": 15, "required": false, "terminalAt": null },
+      { "id": 2, "edgeId": 1, "startM": 15, "endM": 30, "required": false, "terminalAt": null },
+      { "id": 3, "edgeId": 1, "startM": 30, "endM": 45, "required": false, "terminalAt": null },
+      { "id": 4, "edgeId": 1, "startM": 45, "endM": 60, "required": false, "terminalAt": null },
+      { "id": 5, "edgeId": 1, "startM": 60, "endM": 75, "required": false, "terminalAt": null },
+      { "id": 6, "edgeId": 1, "startM": 75, "endM": 90, "required": false, "terminalAt": null },
+      { "id": 7, "edgeId": 1, "startM": 90, "endM": 105, "required": false, "terminalAt": null },
+      { "id": 8, "edgeId": 1, "startM": 105, "endM": 120, "required": false, "terminalAt": null },
+      { "id": 9, "edgeId": 1, "startM": 120, "endM": 135, "required": false, "terminalAt": null },
+      { "id": 10, "edgeId": 1, "startM": 135, "endM": 150, "required": false, "terminalAt": null },
+      { "id": 11, "edgeId": 2, "startM": 0, "endM": 8, "required": false, "terminalAt": null },
+      { "id": 12, "edgeId": 3, "startM": 0, "endM": 15, "required": true, "terminalAt": null },
+      { "id": 13, "edgeId": 3, "startM": 15, "endM": 30, "required": true, "terminalAt": null },
+      { "id": 14, "edgeId": 3, "startM": 30, "endM": 45, "required": true, "terminalAt": null },
+      { "id": 15, "edgeId": 3, "startM": 45, "endM": 60, "required": true, "terminalAt": null },
+      { "id": 16, "edgeId": 3, "startM": 60, "endM": 75, "required": true, "terminalAt": null },
+      { "id": 17, "edgeId": 3, "startM": 75, "endM": 90, "required": true, "terminalAt": null },
+      { "id": 18, "edgeId": 3, "startM": 90, "endM": 105, "required": true, "terminalAt": null },
+      { "id": 19, "edgeId": 3, "startM": 105, "endM": 120, "required": true, "terminalAt": null },
+      { "id": 20, "edgeId": 3, "startM": 120, "endM": 135, "required": true, "terminalAt": null },
+      { "id": 21, "edgeId": 3, "startM": 135, "endM": 150, "required": true, "terminalAt": null },
+      { "id": 22, "edgeId": 4, "startM": 0, "endM": 15, "required": true, "terminalAt": null },
+      { "id": 23, "edgeId": 4, "startM": 15, "endM": 30, "required": true, "terminalAt": null },
+      { "id": 24, "edgeId": 4, "startM": 30, "endM": 45, "required": true, "terminalAt": null },
+      { "id": 25, "edgeId": 4, "startM": 45, "endM": 60, "required": true, "terminalAt": null },
+      { "id": 26, "edgeId": 4, "startM": 60, "endM": 75, "required": true, "terminalAt": null },
+      { "id": 27, "edgeId": 4, "startM": 75, "endM": 90, "required": true, "terminalAt": null },
+      { "id": 28, "edgeId": 4, "startM": 90, "endM": 105, "required": true, "terminalAt": null },
+      { "id": 29, "edgeId": 4, "startM": 105, "endM": 120, "required": true, "terminalAt": null },
+      { "id": 30, "edgeId": 4, "startM": 120, "endM": 135, "required": true, "terminalAt": null },
+      { "id": 31, "edgeId": 4, "startM": 135, "endM": 150, "required": true, "terminalAt": null },
+      { "id": 32, "edgeId": 5, "startM": 0, "endM": 15, "required": true, "terminalAt": null },
+      { "id": 33, "edgeId": 5, "startM": 15, "endM": 30, "required": true, "terminalAt": null },
+      { "id": 34, "edgeId": 5, "startM": 30, "endM": 45, "required": true, "terminalAt": null },
+      { "id": 35, "edgeId": 5, "startM": 45, "endM": 60, "required": true, "terminalAt": null },
+      { "id": 36, "edgeId": 5, "startM": 60, "endM": 75, "required": true, "terminalAt": null },
+      { "id": 37, "edgeId": 5, "startM": 75, "endM": 90, "required": true, "terminalAt": null },
+      { "id": 38, "edgeId": 5, "startM": 90, "endM": 105, "required": true, "terminalAt": null },
+      { "id": 39, "edgeId": 5, "startM": 105, "endM": 120, "required": true, "terminalAt": null },
+      {
+        "id": 40,
+        "edgeId": 5,
+        "startM": 120,
+        "endM": 123.24555320336759,
+        "required": true,
+        "terminalAt": "end"
+      }
+    ]
+  }
+}

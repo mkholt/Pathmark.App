@@ -1,0 +1,53 @@
+node_modules/
+artifacts/
+.env
+.env.*
+!.env.example
+server.env
+*.keystore
+*.jks
+apps/mobile/android/
+apps/mobile/ios/
+.pnpm-store/
+local-traces/
+
+# Local native builds, signing material and device diagnostics
+builds/
+*.apk
+*.aab
+*.p12
+*.pfx
+*.log
+*.sqlite
+*.sqlite-*
+apps/mobile/.expo/
+apps/mobile/local.properties
+
+# Local Expo-module compiler output (keep native sources, exclude generated binaries)
+apps/mobile/modules/*/android/build/
+apps/mobile/modules/*/android/.gradle/
+
+apps/web/dist/
+apps/web/.prerender/
+apps/web/dist.tar.gz
+
+apps/review/dist/
+
+# Consented private walk reports and GPS traces; never source control
+.data/
+
+# Administration build output and private API state
+**/bin/
+**/obj/
+**/TestResults/
+apps/api/.keys/
+
+# Private signing configuration and key formats, regardless of their directory
+signing.json
+*.pkcs12
+*.key
+*.pem
+
+# Generated design previews; regenerate using pnpm web:atlas
+/docs/design/screens/
+/docs/design/pathmark-app-atlas.html

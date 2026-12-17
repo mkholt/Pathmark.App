@@ -1,0 +1,12 @@
+{
+  "name": "@pathmark/brand",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./index.ts",
+    "./palette.css": "./palette.css",
+    "./roadmark.svg": "./roadmark.svg",
+    "./tokens": "./tokens.ts"
+  }
+}

@@ -1,0 +1,16 @@
+// Used only for the CI retry after Maven Central rate limits this exact dependency.
+gradle.beforeProject { project ->
+    if (project.path == ':expo') {
+        project.repositories.exclusiveContent {
+            forRepository {
+                project.repositories.maven {
+                    name = 'RobolectricMavenCentralMirror'
+                    url = project.uri('https://maven-central.storage-download.googleapis.com/maven2')
+                }
+            }
+            filter {
+                includeVersion('org.robolectric', 'nativeruntime-dist-compat', '1.0.18')
+            }
+        }
+    }
+}

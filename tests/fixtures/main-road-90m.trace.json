@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "kind": "synthetic",
+  "graphFingerprint": "c0ea1b5ea1a8babe3bdc550d4adfc50b44005a2762f651d4109adf94e07d2591",
+  "name": "main-road-90m",
+  "fixes": [
+    {
+      "x": 600000,
+      "y": 6250000,
+      "accuracyM": 5,
+      "timestampMs": 0
+    },
+    {
+      "x": 600015,
+      "y": 6250000,
+      "accuracyM": 5,
+      "timestampMs": 5000
+    },
+    {
+      "x": 600030,
+      "y": 6250000,
+      "accuracyM": 5,
+      "timestampMs": 10000
+    },
+    {
+      "x": 600045,
+      "y": 6250000,
+      "accuracyM": 5,
+      "timestampMs": 15000
+    },
+    {
+      "x": 600060,
+      "y": 6250000,
+      "accuracyM": 5,
+      "timestampMs": 20000
+    },
+    {
+      "x": 600075,
+      "y": 6250000,
+      "accuracyM": 5,
+      "timestampMs": 25000
+    },
+    {
+      "x": 600090,
+      "y": 6250000,
+      "accuracyM": 5,
+      "timestampMs": 30000
+    }
+  ],
+  "expectedVisitedChunkIds": [4, 5, 6, 7, 8, 9],
+  "groundTruthMethod": "Hand-authored straight 90 m traversal on main edge. Parallel and context roads explicitly unvisited."
+}

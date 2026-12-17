@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "policyId": "synthetic-demo-path-v1",
+  "graphFingerprint": "61b1b3d5eff4f032fbe31ff5c728974d4d1a57a30c1fceda927573c0b4809016",
+  "reviewedOn": "2000-01-01",
+  "authority": "user-reviewed-adjacent-path-roadway-relevance",
+  "associations": [
+    {
+      "id": "demo-path-to-main",
+      "pathEdgeKey": "adjacent-path",
+      "roadwayEdgeKey": "main-road",
+      "anchors": [
+        { "pathOffsetM": 0, "roadwayOffsetM": 0 },
+        { "pathOffsetM": 150, "roadwayOffsetM": 150 }
+      ],
+      "basis": "Invented path-to-road correspondence for demonstration only."
+    }
+  ]
+}

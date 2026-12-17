@@ -1,0 +1,594 @@
+{
+  "schemaVersion": 1,
+  "status": "reviewed-geometry-not-published",
+  "name": "Synthetic test area",
+  "reviewedOn": "2000-01-01",
+  "source": {
+    "attribution": "Pathmark synthetic test geometry",
+    "license": "CC0-1.0",
+    "sha256": "a1af862ef6ed80b0c20db9d96a5c846d5247bf6d9060c97cb306383674c7dc2f",
+    "retrievedAt": "2000-01-01T00:00:00.000Z"
+  },
+  "graphFingerprint": "61b1b3d5eff4f032fbe31ff5c728974d4d1a57a30c1fceda927573c0b4809016",
+  "boundarySha256": "7024de2453bd199765bf58ec747838cfd4d9606a3ff1cae7c6e8f5dd117232c9",
+  "requiredChunkCount": 29,
+  "requiredLengthM": 423.2455532033676,
+  "bounds": [9, 0.0893874585590383, 9.001527748928424, 0.09074455561179676],
+  "pieces": {
+    "type": "FeatureCollection",
+    "features": [
+      {
+        "type": "Feature",
+        "id": 12,
+        "properties": {
+          "chunkId": 12,
+          "edgeId": 3,
+          "osmWayId": "synthetic-main-road",
+          "roadName": "Main Road",
+          "lengthM": 15,
+          "terminalAt": null
+        },
+        "geometry": {
+          "type": "LineString",
+          "coordinates": [
+            [9, 0.09047313620772446],
+            [9.000134801380034, 0.09047313620747237]
+          ]
+        }
+      },
+      {
+        "type": "Feature",
+        "id": 13,
+        "properties": {
+          "chunkId": 13,
+          "edgeId": 3,
+          "osmWayId": "synthetic-main-road",
+          "roadName": "Main Road",
+          "lengthM": 15,
+          "terminalAt": null
+        },
+        "geometry": {
+          "type": "LineString",
+          "coordinates": [
+            [9.000134801380034, 0.09047313620747237],
+            [9.000269602760069, 0.09047313620671611]
+          ]
+        }
+      },
+      {
+        "type": "Feature",
+        "id": 14,
+        "properties": {
+          "chunkId": 14,
+          "edgeId": 3,
+          "osmWayId": "synthetic-main-road",
+          "roadName": "Main Road",
+          "lengthM": 15,
+          "terminalAt": null
+        },
+        "geometry": {
+          "type": "LineString",
+          "coordinates": [
+            [9.000269602760069, 0.09047313620671611],
+            [9.000404404140104, 0.0904731362054557]
+          ]
+        }
+      },
+      {
+        "type": "Feature",
+        "id": 15,
+        "properties": {
+          "chunkId": 15,
+          "edgeId": 3,
+          "osmWayId": "synthetic-main-road",
+          "roadName": "Main Road",
+          "lengthM": 15,
+          "terminalAt": null
+        },
+        "geometry": {
+          "type": "LineString",
+          "coordinates": [
+            [9.000404404140104, 0.0904731362054557],
+            [9.000539205520134, 0.09047313620369107]
+          ]
+        }
+      },
+      {
+        "type": "Feature",
+        "id": 16,
+        "properties": {
+          "chunkId": 16,
+          "edgeId": 3,
+          "osmWayId": "synthetic-main-road",
+          "roadName": "Main Road",
+          "lengthM": 15,
+          "terminalAt": null
+        },
+        "geometry": {
+          "type": "LineString",
+          "coordinates": [
+            [9.000539205520134, 0.09047313620369107],
+            [9.000674006900164, 0.09047313620142229]
+          ]
+        }
+      },
+      {
+        "type": "Feature",
+        "id": 17,
+        "properties": {
+          "chunkId": 17,
+          "edgeId": 3,
+          "osmWayId": "synthetic-main-road",
+          "roadName": "Main Road",
+          "lengthM": 15,
+          "terminalAt": null
+        },
+        "geometry": {
+          "type": "LineString",
+          "coordinates": [
+            [9.000674006900164, 0.09047313620142229],
+            [9.000808808280183, 0.09047313619864937]
+          ]
+        }
+      },
+      {
+        "type": "Feature",
+        "id": 18,
+        "properties": {
+          "chunkId": 18,
+          "edgeId": 3,
+          "osmWayId": "synthetic-main-road",
+          "roadName": "Main Road",
+          "lengthM": 15,
+          "terminalAt": null
+        },
+        "geometry": {
+          "type": "LineString",
+          "coordinates": [
+            [9.000808808280183, 0.09047313619864937],
+            [9.000943609660212, 0.09047313619537224]
+          ]
+        }
+      },
+      {
+        "type": "Feature",
+        "id": 19,
+        "properties": {
+          "chunkId": 19,
+          "edgeId": 3,
+          "osmWayId": "synthetic-main-road",
+          "roadName": "Main Road",
+          "lengthM": 15,
+          "terminalAt": null
+        },
+        "geometry": {
+          "type": "LineString",
+          "coordinates": [
+            [9.000943609660212, 0.09047313619537224],
+            [9.001078411040218, 0.09047313619159093]
+          ]
+        }
+      },
+      {
+        "type": "Feature",
+        "id": 20,
+        "properties": {
+          "chunkId": 20,
+          "edgeId": 3,
+          "osmWayId": "synthetic-main-road",
+          "roadName": "Main Road",
+          "lengthM": 15,
+          "terminalAt": null
+        },
+        "geometry": {
+          "type": "LineString",
+          "coordinates": [
+            [9.001078411040218, 0.09047313619159093],
+            [9.001213212420227, 0.09047313618730549]
+          ]
+        }
+      },
+      {
+        "type": "Feature",
+        "id": 21,
+        "properties": {
+          "chunkId": 21,
+          "edgeId": 3,
+          "osmWayId": "synthetic-main-road",
+          "roadName": "Main Road",
+          "lengthM": 15,
+          "terminalAt": null
+        },
+        "geometry": {
+          "type": "LineString",
+          "coordinates": [
+            [9.001213212420227, 0.09047313618730549],
+            [9.001348013800225, 0.09047313618251583]
+          ]
+        }
+      },
+      {
+        "type": "Feature",
+        "id": 22,
+        "properties": {
+          "chunkId": 22,
+          "edgeId": 4,
+          "osmWayId": "synthetic-parallel-road",
+          "roadName": "Parallel Road",
+          "lengthM": 15,
+          "terminalAt": null
+        },
+        "geometry": {
+          "type": "LineString",
+          "coordinates": [
+            [9, 0.09074455561179676],
+            [9.000134801381042, 0.09074455561154393]
+          ]
+        }
+      },
+      {
+        "type": "Feature",
+        "id": 23,
+        "properties": {
+          "chunkId": 23,
+          "edgeId": 4,
+          "osmWayId": "synthetic-parallel-road",
+          "roadName": "Parallel Road",
+          "lengthM": 15,
+          "terminalAt": null
+        },
+        "geometry": {
+          "type": "LineString",
+          "coordinates": [
+            [9.000134801381042, 0.09074455561154393],
+            [9.000269602762074, 0.09074455561078539]
+          ]
+        }
+      },
+      {
+        "type": "Feature",
+        "id": 24,
+        "properties": {
+          "chunkId": 24,
+          "edgeId": 4,
+          "osmWayId": "synthetic-parallel-road",
+          "roadName": "Parallel Road",
+          "lengthM": 15,
+          "terminalAt": null
+        },
+        "geometry": {
+          "type": "LineString",
+          "coordinates": [
+            [9.000269602762074, 0.09074455561078539],
+            [9.000404404143119, 0.09074455560952117]
+          ]
+        }
+      },
+      {
+        "type": "Feature",
+        "id": 25,
+        "properties": {
+          "chunkId": 25,
+          "edgeId": 4,
+          "osmWayId": "synthetic-parallel-road",
+          "roadName": "Parallel Road",
+          "lengthM": 15,
+          "terminalAt": null
+        },
+        "geometry": {
+          "type": "LineString",
+          "coordinates": [
+            [9.000404404143119, 0.09074455560952117],
+            [9.000539205524145, 0.09074455560775128]
+          ]
+        }
+      },
+      {
+        "type": "Feature",
+        "id": 26,
+        "properties": {
+          "chunkId": 26,
+          "edgeId": 4,
+          "osmWayId": "synthetic-parallel-road",
+          "roadName": "Parallel Road",
+          "lengthM": 15,
+          "terminalAt": null
+        },
+        "geometry": {
+          "type": "LineString",
+          "coordinates": [
+            [9.000539205524145, 0.09074455560775128],
+            [9.000674006905182, 0.0907445556054757]
+          ]
+        }
+      },
+      {
+        "type": "Feature",
+        "id": 27,
+        "properties": {
+          "chunkId": 27,
+          "edgeId": 4,
+          "osmWayId": "synthetic-parallel-road",
+          "roadName": "Parallel Road",
+          "lengthM": 15,
+          "terminalAt": null
+        },
+        "geometry": {
+          "type": "LineString",
+          "coordinates": [
+            [9.000674006905182, 0.0907445556054757],
+            [9.0008088082862, 0.09074455560269443]
+          ]
+        }
+      },
+      {
+        "type": "Feature",
+        "id": 28,
+        "properties": {
+          "chunkId": 28,
+          "edgeId": 4,
+          "osmWayId": "synthetic-parallel-road",
+          "roadName": "Parallel Road",
+          "lengthM": 15,
+          "terminalAt": null
+        },
+        "geometry": {
+          "type": "LineString",
+          "coordinates": [
+            [9.0008088082862, 0.09074455560269443],
+            [9.000943609667223, 0.09074455559940746]
+          ]
+        }
+      },
+      {
+        "type": "Feature",
+        "id": 29,
+        "properties": {
+          "chunkId": 29,
+          "edgeId": 4,
+          "osmWayId": "synthetic-parallel-road",
+          "roadName": "Parallel Road",
+          "lengthM": 15,
+          "terminalAt": null
+        },
+        "geometry": {
+          "type": "LineString",
+          "coordinates": [
+            [9.000943609667223, 0.09074455559940746],
+            [9.001078411048242, 0.09074455559561481]
+          ]
+        }
+      },
+      {
+        "type": "Feature",
+        "id": 30,
+        "properties": {
+          "chunkId": 30,
+          "edgeId": 4,
+          "osmWayId": "synthetic-parallel-road",
+          "roadName": "Parallel Road",
+          "lengthM": 15,
+          "terminalAt": null
+        },
+        "geometry": {
+          "type": "LineString",
+          "coordinates": [
+            [9.001078411048242, 0.09074455559561481],
+            [9.001213212429258, 0.09074455559131651]
+          ]
+        }
+      },
+      {
+        "type": "Feature",
+        "id": 31,
+        "properties": {
+          "chunkId": 31,
+          "edgeId": 4,
+          "osmWayId": "synthetic-parallel-road",
+          "roadName": "Parallel Road",
+          "lengthM": 15,
+          "terminalAt": null
+        },
+        "geometry": {
+          "type": "LineString",
+          "coordinates": [
+            [9.001213212429258, 0.09074455559131651],
+            [9.001348013810265, 0.0907445555865125]
+          ]
+        }
+      },
+      {
+        "type": "Feature",
+        "id": 32,
+        "properties": {
+          "chunkId": 32,
+          "edgeId": 5,
+          "osmWayId": "synthetic-side-road",
+          "roadName": "Side Road",
+          "lengthM": 15,
+          "terminalAt": null
+        },
+        "geometry": {
+          "type": "LineString",
+          "coordinates": [
+            [9.001348013800225, 0.09047313618251583],
+            [9.001348013795228, 0.0903374264805022]
+          ]
+        }
+      },
+      {
+        "type": "Feature",
+        "id": 33,
+        "properties": {
+          "chunkId": 33,
+          "edgeId": 5,
+          "osmWayId": "synthetic-side-road",
+          "roadName": "Side Road",
+          "lengthM": 15,
+          "terminalAt": null
+        },
+        "geometry": {
+          "type": "LineString",
+          "coordinates": [
+            [9.001348013795228, 0.0903374264805022],
+            [9.001348013790228, 0.09020171677847842]
+          ]
+        }
+      },
+      {
+        "type": "Feature",
+        "id": 34,
+        "properties": {
+          "chunkId": 34,
+          "edgeId": 5,
+          "osmWayId": "synthetic-side-road",
+          "roadName": "Side Road",
+          "lengthM": 15,
+          "terminalAt": null
+        },
+        "geometry": {
+          "type": "LineString",
+          "coordinates": [
+            [9.001348013790228, 0.09020171677847842],
+            [9.001348013785247, 0.09006600707644442]
+          ]
+        }
+      },
+      {
+        "type": "Feature",
+        "id": 35,
+        "properties": {
+          "chunkId": 35,
+          "edgeId": 5,
+          "osmWayId": "synthetic-side-road",
+          "roadName": "Side Road",
+          "lengthM": 15,
+          "terminalAt": null
+        },
+        "geometry": {
+          "type": "LineString",
+          "coordinates": [
+            [9.001348013785247, 0.09006600707644442],
+            [9.00134801378026, 0.08993029737440028]
+          ]
+        }
+      },
+      {
+        "type": "Feature",
+        "id": 36,
+        "properties": {
+          "chunkId": 36,
+          "edgeId": 5,
+          "osmWayId": "synthetic-side-road",
+          "roadName": "Side Road",
+          "lengthM": 15,
+          "terminalAt": null
+        },
+        "geometry": {
+          "type": "LineString",
+          "coordinates": [
+            [9.00134801378026, 0.08993029737440028],
+            [9.001390641714016, 0.08980155184507078]
+          ]
+        }
+      },
+      {
+        "type": "Feature",
+        "id": 37,
+        "properties": {
+          "chunkId": 37,
+          "edgeId": 5,
+          "osmWayId": "synthetic-side-road",
+          "roadName": "Side Road",
+          "lengthM": 15,
+          "terminalAt": null
+        },
+        "geometry": {
+          "type": "LineString",
+          "coordinates": [
+            [9.001390641714016, 0.08980155184507078],
+            [9.00143326964747, 0.08967280631568676]
+          ]
+        }
+      },
+      {
+        "type": "Feature",
+        "id": 38,
+        "properties": {
+          "chunkId": 38,
+          "edgeId": 5,
+          "osmWayId": "synthetic-side-road",
+          "roadName": "Side Road",
+          "lengthM": 15,
+          "terminalAt": null
+        },
+        "geometry": {
+          "type": "LineString",
+          "coordinates": [
+            [9.00143326964747, 0.08967280631568676],
+            [9.001475897580645, 0.0895440607862485]
+          ]
+        }
+      },
+      {
+        "type": "Feature",
+        "id": 39,
+        "properties": {
+          "chunkId": 39,
+          "edgeId": 5,
+          "osmWayId": "synthetic-side-road",
+          "roadName": "Side Road",
+          "lengthM": 15,
+          "terminalAt": null
+        },
+        "geometry": {
+          "type": "LineString",
+          "coordinates": [
+            [9.001475897580645, 0.0895440607862485],
+            [9.00151852551352, 0.08941531525675624]
+          ]
+        }
+      },
+      {
+        "type": "Feature",
+        "id": 40,
+        "properties": {
+          "chunkId": 40,
+          "edgeId": 5,
+          "osmWayId": "synthetic-side-road",
+          "roadName": "Side Road",
+          "lengthM": 3.2455532033675922,
+          "terminalAt": "end"
+        },
+        "geometry": {
+          "type": "LineString",
+          "coordinates": [
+            [9.00151852551352, 0.08941531525675624],
+            [9.001527748928424, 0.0893874585590383]
+          ]
+        }
+      }
+    ]
+  },
+  "boundary": {
+    "type": "FeatureCollection",
+    "features": [
+      {
+        "type": "Feature",
+        "properties": { "reviewStatus": "draft" },
+        "geometry": {
+          "type": "Polygon",
+          "coordinates": [
+            [
+              [8.999820264832808, 0.08920651232107481],
+              [9.001707484088074, 0.08920651228163705],
+              [9.001707484168062, 0.09092550184050745],
+              [8.99982026482439, 0.09092550188070515],
+              [8.999820264832808, 0.08920651232107481]
+            ]
+          ]
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,22 @@
+// PATHMARK RELEASE SIGNING: deliberately no debug-key fallback for release.
+def pathmarkStore = System.getenv("PATHMARK_ANDROID_STORE_FILE")
+def pathmarkPassword = System.getenv("PATHMARK_ANDROID_STORE_PASSWORD")
+def pathmarkAlias = System.getenv("PATHMARK_ANDROID_KEY_ALIAS")
+def pathmarkKeyPassword = System.getenv("PATHMARK_ANDROID_KEY_PASSWORD")
+def pathmarkReleaseTask = gradle.startParameter.taskNames.any { it.toLowerCase().contains("release") }
+if (pathmarkReleaseTask && (!pathmarkStore || !pathmarkPassword || !pathmarkAlias || !pathmarkKeyPassword)) {
+    throw new GradleException("Release signing is missing. Inject PATHMARK_ANDROID signing variables or use tools/android/build-android.ps1; no debug-key release.")
+}
+android {
+    signingConfigs {
+        pathmarkRelease {
+            if (pathmarkStore) {
+                storeFile file(pathmarkStore)
+                storePassword pathmarkPassword
+                keyAlias pathmarkAlias
+                keyPassword pathmarkKeyPassword
+            }
+        }
+    }
+    buildTypes { release { signingConfig signingConfigs.pathmarkRelease } }
+}
