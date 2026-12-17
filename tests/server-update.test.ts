@@ -43,7 +43,10 @@ test(
         osmImportRegion: 'continent/legacy-region',
       }),
     );
-    const existingBackups = ['before-20260101T000000000000000-run-1-AbCdEf12.sqlite', 'manual.sqlite'];
+    const existingBackups = [
+      'before-20260101T000000000000000-run-1-AbCdEf12.sqlite',
+      'manual.sqlite',
+    ];
     for (const name of existingBackups) await writeFile(join(backups, name), name);
     const db = new DatabaseSync(database);
     // Keep the connection open so committed writes remain in the WAL during the update.
@@ -141,7 +144,11 @@ fi`,
       }
     };
 
-    for (const args of [['latest', '5'], ['2', '5'], ['activate', '2', '5']]) {
+    for (const args of [
+      ['latest', '5'],
+      ['2', '5'],
+      ['activate', '2', '5'],
+    ]) {
       assert.equal(runArgs(args).status, 2);
     }
     const unavailable = runArgs(['latest'], 'no-artifact');
