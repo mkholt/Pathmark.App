@@ -20,7 +20,7 @@ import { test } from 'node:test';
 const updater = new URL('../tools/deployment/update-server.sh', import.meta.url);
 
 test(
-  'systemd updater verifies, backs up WAL data, waits for readiness and rotates safely',
+  'systemd updater verifies releases and waits for readiness without managing backups',
   { skip: process.platform !== 'linux' },
   async (t) => {
     const host = await mkdtemp(join(tmpdir(), 'pathmark-update-test-'));
@@ -43,9 +43,13 @@ test(
         osmImportRegion: 'continent/legacy-region',
       }),
     );
-    await writeFile(join(backups, 'manual.sqlite'), 'manual backup');
+    const existingBackups = [
+      'before-20260101T000000000000000-run-1-AbCdEf12.sqlite',
+      'manual.sqlite',
+    ];
+    for (const name of existingBackups) await writeFile(join(backups, name), name);
     const db = new DatabaseSync(database);
-    // Keep the source connection open to simulate committed data left in the WAL after a stop.
+    // Keep the connection open so committed writes remain in the WAL during the update.
     t.after(() => db.close());
     db.exec(
       'PRAGMA journal_mode=WAL; CREATE TABLE fixture(value); INSERT INTO fixture VALUES (41)',
@@ -65,7 +69,6 @@ test(
     const shims = {
       sudo: `
 if [[ $1 == -v ]]; then exit 0; fi
-if [[ $1 == install && $2 == -d ]]; then shift; exec install -d -m 0700 -- "\${@: -1}"; fi
 exec "$@"`,
       gh: `
 if [[ $1 == api ]]; then
@@ -133,13 +136,21 @@ fi`,
         encoding: 'utf8',
       });
     const run = (id: number, mode = 'healthy', action?: 'stage' | 'activate') =>
-      runArgs(
-        [...(action ? [action] : []), String(id), ...(action === 'stage' ? [] : ['1'])],
-        mode,
-      );
-    const names = async () => (await readdir(backups)).filter((name) => name !== 'manual.sqlite');
+      runArgs([...(action ? [action] : []), String(id)], mode);
+    const assertBackupsUnchanged = async () => {
+      assert.deepEqual((await readdir(backups)).sort(), existingBackups);
+      for (const name of existingBackups) {
+        assert.equal(await readFile(join(backups, name), 'utf8'), name);
+      }
+    };
 
-    assert.equal(runArgs(['latest', '0']).status, 2);
+    for (const args of [
+      ['latest', '5'],
+      ['2', '5'],
+      ['activate', '2', '5'],
+    ]) {
+      assert.equal(runArgs(args).status, 2);
+    }
     const unavailable = runArgs(['latest'], 'no-artifact');
     assert.equal(unavailable.status, 1);
     assert.match(unavailable.stderr, /No successful server build/);
@@ -163,7 +174,7 @@ fi`,
     assert.match(staged.stdout, /The running service was not changed/);
     assert.equal(await readlink(current), old);
     assert.equal((await stat(marker)).mode & 0o777, 0o444);
-    assert.deepEqual(await names(), []);
+    await assertBackupsUnchanged();
     assert.notEqual(run(2, 'no-download', 'stage').status, 0);
     assert.notEqual(run(2, 'no-download').status, 0);
     await chmod(readyRelease, 0o775);
@@ -191,7 +202,7 @@ fi`,
     assert.equal(await readlink(current), old);
     await assert.rejects(stat(join(host, 'events')), { code: 'ENOENT' });
     await writeFile(legacyFile, legacyMetadata);
-    // Activation backs up the latest database, including writes made after staging.
+    // Activation must leave writes made after staging in the live database.
     db.exec('UPDATE fixture SET value = 42');
     const first = run(2, 'migration', 'activate');
     assert.equal(first.status, 0, first.stderr);
@@ -204,32 +215,92 @@ fi`,
     assert.match(migrated, /CONTACT_EMAIL="contact@example.invalid"/);
     assert.doesNotMatch(first.stdout + first.stderr, /synthetic-private-value/);
     assert.equal((await stat(config)).mode & 0o777, 0o600);
-    const [saved] = await names();
-    assert.ok(saved);
-    const copy = new DatabaseSync(join(backups, saved));
-    try {
-      assert.deepEqual(copy.prepare('SELECT value FROM fixture').get()?.value, 42);
-    } finally {
-      copy.close();
-    }
-    assert.equal((await stat(join(backups, saved))).mode & 0o777, 0o600);
+    assert.equal(db.prepare('SELECT value FROM fixture').get()?.value, 42);
+    await assertBackupsUnchanged();
     assert.match(run(2, 'no-download', 'activate').stderr, /already active/);
     await assert.rejects(stat(marker), { code: 'ENOENT' });
 
     const failed = run(3, 'unhealthy');
     assert.notEqual(failed.status, 0);
     assert.match(failed.stderr, /No automatic rollback was attempted/);
+    assert.match(failed.stderr, /Previous release: .*pathmark-2/);
     assert.equal(await readlink(current), join(root, 'releases', 'pathmark-3'));
-    assert.equal((await names()).length, 2);
+    await assertBackupsUnchanged();
     assert.equal(await readFile(config, 'utf8'), migrated);
 
-    const recovered = runArgs(['latest', '1']);
+    const recovered = runArgs(['latest']);
     assert.equal(recovered.status, 0, recovered.stderr);
     assert.match(recovered.stdout, /Downloading server artifact for run 4/);
     assert.equal(await readlink(current), join(root, 'releases', 'pathmark-4'));
     assert.equal(await readFile(config, 'utf8'), migrated);
-    assert.match((await names()).join('\n'), /^before-\d+T\d+-run-4-[a-z0-9]+\.sqlite$/i);
-    assert.equal(await readFile(join(backups, 'manual.sqlite'), 'utf8'), 'manual backup');
+    await assertBackupsUnchanged();
     assert.match(run(2, 'no-download', 'activate').stderr, /No staged release/);
+  },
+);
+
+test(
+  'updater refreshes only its own file after a valid download',
+  { skip: process.platform !== 'linux' },
+  async (t) => {
+    const host = await mkdtemp(join(tmpdir(), 'pathmark-update-self-test-'));
+    t.after(() => rm(host, { recursive: true, force: true }));
+    const install = join(host, 'operator tools');
+    const runner = join(install, 'update-server.sh');
+    const original = await readFile(updater, 'utf8');
+    const fresh = '#!/usr/bin/env bash\nexit 42\n';
+    await mkdir(install);
+    await writeFile(runner, original);
+    await chmod(runner, 0o750);
+    await writeFile(join(host, 'fresh.sh'), fresh);
+    await writeFile(
+      join(host, 'gh'),
+      `#!/usr/bin/env bash
+set -eu
+[[ $* == 'api --hostname github.com -H Accept: application/vnd.github.raw+json repos/example-owner/pathmark/contents/tools/deployment/update-server.sh' ]] || exit 1
+case $MODE in
+  partial) cat "$HOST/fresh.sh"; exit 1 ;;
+  not-script) echo '{}' ;;
+  invalid) printf '%s\\n' '#!/usr/bin/env bash' 'if true; then' ;;
+  success) cat "$HOST/fresh.sh" ;;
+  *) exit 1 ;;
+esac
+`,
+      { mode: 0o755 },
+    );
+    for (const name of ['sudo', 'systemctl']) {
+      await writeFile(join(host, name), '#!/bin/sh\ntouch "$HOST/service-called"\nexit 1\n', {
+        mode: 0o755,
+      });
+    }
+    const run = (mode: string, args = ['update', 'update-server']) =>
+      spawnSync('bash', [runner, ...args], {
+        cwd: host,
+        env: {
+          ...process.env,
+          PATH: `${host}:${process.env.PATH}`,
+          HOST: host,
+          MODE: mode,
+          PATHMARK_GITHUB_REPOSITORY: 'example-owner/pathmark',
+        },
+        encoding: 'utf8',
+      });
+
+    assert.equal(run('success', ['update', 'other']).status, 2);
+    for (const mode of ['partial', 'not-script', 'invalid']) {
+      const failed = run(mode);
+      assert.equal(failed.status, 1, failed.stderr);
+      assert.match(failed.stderr, /The current copy was not changed/);
+      assert.equal(await readFile(runner, 'utf8'), original);
+      assert.deepEqual(await readdir(install), ['update-server.sh']);
+    }
+
+    const refreshed = run('success');
+    // The download exits 42 if executed, so success confirms it was only installed.
+    assert.equal(refreshed.status, 0, refreshed.stderr);
+    assert.match(refreshed.stdout, /Review it before running it/);
+    assert.equal(await readFile(runner, 'utf8'), fresh);
+    assert.equal((await stat(runner)).mode & 0o777, 0o750);
+    assert.deepEqual(await readdir(install), ['update-server.sh']);
+    await assert.rejects(stat(join(host, 'service-called')), { code: 'ENOENT' });
   },
 );
