@@ -6,6 +6,8 @@ This register separates implemented software from deployment and field acceptanc
 
 - Compiled server: site origin, operator name, public contact and OSM region are host settings, not
   build inputs. The installer and updater require a valid region and carry forward saved values.
+  Routine updates reuse the SQLite database without creating or rotating backups. The updater can
+  refresh itself from the trusted GitHub repository without deploying a release.
   Systemd setup enables the nightly refresh timer by default. The server renders public pages, sitemap and Android setup at startup.
 
 - Android: Expo SDK 58, Router native Stack, SDK location/task services, SQLite, explicit Start and offline local Stop.

@@ -72,11 +72,22 @@ The updater also uses `curl` and `flock` (`util-linux`).
 
 ```sh
 export PATHMARK_GITHUB_REPOSITORY=your-owner/your-private-build-repository
-gh api -H 'Accept: application/vnd.github.raw+json' \
-  "repos/$PATHMARK_GITHUB_REPOSITORY/contents/tools/deployment/update-server.sh" > update-server.sh
+gh api --hostname github.com -H 'Accept: application/vnd.github.raw+json' \
+  "repos/$PATHMARK_GITHUB_REPOSITORY/contents/tools/deployment/update-server.sh" > update-server.sh.new &&
+  mv -T -- update-server.sh.new update-server.sh
 # Review the downloaded script before running it.
 bash update-server.sh latest
 ```
+
+Once your copy supports self-update, refresh it from the trusted repository’s default branch:
+
+```sh
+bash update-server.sh update update-server
+```
+
+This command replaces only the script, without `sudo`, deploying a release or restarting Pathmark.
+It needs write access to the script’s directory. Review the new copy before running it. If your
+copy does not recognize the command yet, download it once using the instructions above.
 
 `latest` stages and activates the newest successful **Build server archive** run on the default
 branch that still has a downloadable server artifact. If none is available, run the workflow
@@ -97,29 +108,23 @@ bash update-server.sh stage RUN_ID &&
 After the build reports `Published regional road index`, activate the release:
 
 ```sh
-bash update-server.sh activate RUN_ID 5
+bash update-server.sh activate RUN_ID
 ```
 
 `stage` downloads, verifies and extracts the release without touching the running service, the
 `current` link or the database. `activate` reuses that release without downloading it again. It
-stops the service and backs up the database at activation time, so the backup also includes writes
-made after staging. Stop any separately launched Pathmark process before activating: no other
-process may write to the database during backup. Once switched, a release is no longer staged.
-Use the manual rollback steps rather than `activate` to go back.
+stops the service, switches the `current` link and starts the new release with the existing
+SQLite database. Stop any separately launched Pathmark process before activating. Once switched,
+a release is no longer staged. Use the manual rollback steps rather than `activate` to go back.
 
-The last argument to the one-command update or `activate` is the number of database backups to
-keep (default: 5, minimum: 1).
-Allow room for the new release, the backup and a temporary recovery copy of the database.
-Backups go in `/var/backups/pathmark`, readable only by root. After a healthy update, the script
-prunes only its own oldest backups. It leaves release directories and any older manually made
-backups alone.
+Use the updater only for releases compatible with the existing database. It does not create,
+rotate or restore database backups. Keep backups separately and plan backup and rollback before
+introducing schema migrations.
 
 The script polls loopback `/health` on the configured port, checking immediately and then at
 one-second intervals, for up to 60 seconds after systemd starts the service. If the new release
-fails to become healthy, it exits nonzero and keeps the new release, previous release and
-backups. It does not automatically switch back or restore the database: startup may already
-have migrated it. Check the journal and decide which release and database can safely run together.
-A database restore discards writes made after the backup. After a healthy update, also test the
+fails to become healthy, it exits nonzero and keeps both release directories without switching
+back automatically. Check the journal before rolling back. After a healthy update, also test the
 public HTTPS URL and Google sign-in.
 
 ## Adopt a legacy install or update manually

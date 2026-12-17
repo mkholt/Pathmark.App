@@ -5,27 +5,30 @@ set -euo pipefail
 usage() {
   cat <<'HELP'
 Usage:
-  bash update-server.sh RUN_ID [BACKUPS_TO_KEEP]           Stage and activate
-  bash update-server.sh latest [BACKUPS_TO_KEEP]          Stage and activate the latest successful server artifact
-  bash update-server.sh stage RUN_ID                     Download, verify and extract only
-  bash update-server.sh activate RUN_ID [BACKUPS_TO_KEEP] Activate a staged release
-
-BACKUPS_TO_KEEP defaults to 5.
+  bash update-server.sh RUN_ID                Stage and activate
+  bash update-server.sh latest                Stage and activate the latest successful server artifact
+  bash update-server.sh stage RUN_ID          Download, verify and extract only
+  bash update-server.sh activate RUN_ID       Activate a staged release
+  bash update-server.sh update update-server  Fetch a fresh copy of this script
 HELP
 }
 
 die() { printf '%s\n' "$*" >&2; exit 1; }
 
 if [[ ${1:-} == --help || ${1:-} == -h ]]; then usage; exit 0; fi
-action=update
+action=deploy
 case ${1:-} in
+  update) action=self-update; shift ;;
   stage|activate) action=$1; shift ;;
   latest) action=latest ;;
 esac
 run_id=${1:-}
-keep=${2-5}
-if [[ $# -gt 2 || ( $action == stage && $# -ne 1 ) ||
-      ( $action != latest && ! $run_id =~ ^[1-9][0-9]*$ ) || ! $keep =~ ^[1-9][0-9]{0,8}$ ]]; then
+expected_arg='^[1-9][0-9]*$'
+case $action in
+  latest) expected_arg='^latest$' ;;
+  self-update) expected_arg='^update-server$' ;;
+esac
+if [[ $# -ne 1 || ! $run_id =~ $expected_arg ]]; then
   usage >&2
   exit 2
 fi
@@ -33,6 +36,32 @@ fi
 repo=${PATHMARK_GITHUB_REPOSITORY:-}
 [[ $repo =~ ^[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9_.-]+$ ]] ||
   die 'Set PATHMARK_GITHUB_REPOSITORY to the trusted GitHub build repository (owner/name).'
+
+update_self() (
+  local script download header
+  script=$(readlink -e -- "${BASH_SOURCE[0]}") || die 'Could not locate the running update script.'
+  # Use the same directory so the final rename is atomic.
+  download=$(mktemp -- "${script%/*}/.update-server.XXXXXXXX") ||
+    die "Could not create a temporary file next to $script."
+  trap 'rm -f -- "$download"' EXIT
+  trap 'exit 129' HUP
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+
+  gh api --hostname github.com -H 'Accept: application/vnd.github.raw+json' \
+    "repos/$repo/contents/tools/deployment/update-server.sh" > "$download" ||
+    die 'Could not download the update script. The current copy was not changed.'
+  IFS= read -r header < "$download" && [[ $header == '#!/usr/bin/env bash' ]] && bash -n -- "$download" ||
+    die 'The download is not a valid Bash script. The current copy was not changed.'
+  chmod --reference="$script" -- "$download" && mv -Tf -- "$download" "$script" ||
+    die "Could not replace $script."
+  printf 'Updated %s. Review it before running it.\n' "$script"
+)
+
+if [[ $action == self-update ]]; then
+  update_self
+  exit 0
+fi
 
 find_latest_run() {
   local branch runs candidate available
@@ -65,29 +94,21 @@ release=$releases/pathmark-$run_id
 service=pathmark.service
 config=/etc/pathmark/server.env
 database=/var/lib/pathmark/pathmark.sqlite
-backups=/var/backups/pathmark
 archive=pathmark-server.tar.gz
 marker=.pathmark-staged
 
-work= release_stage= link_stage= backup_stage= backup= restart_previous=0 ready=0
+work= release_stage= link_stage= restart_previous=0
 cleanup() {
   local status=$?
   trap - EXIT
   if [[ $status != 0 ]]; then
     if [[ $(readlink -e -- "$current") == "$release" ]]; then
-      if [[ $ready == 1 ]]; then
-        echo 'The new release is healthy, but backup rotation did not finish.' >&2
-      else
-        printf 'Update did not pass readiness. Check: sudo journalctl -u %s -n 50 --no-pager\n' "$service" >&2
-        printf 'Previous release: %s\nDatabase backup: %s\nNo automatic rollback was attempted.\n' "$previous" "$backup" >&2
-      fi
-    else
-      if [[ $restart_previous == 1 ]] && ! sudo systemctl start "$service"; then
-        echo 'Could not restart the previous release. Check the service journal.' >&2
-      fi
+      printf 'Update did not pass readiness. Check: sudo journalctl -u %s -n 50 --no-pager\n' "$service" >&2
+      printf 'Previous release: %s\nNo automatic rollback was attempted.\n' "$previous" >&2
+    elif [[ $restart_previous == 1 ]] && ! sudo systemctl start "$service"; then
+      echo 'Could not restart the previous release. Check the service journal.' >&2
     fi
   fi
-  if [[ -n $backup_stage ]]; then sudo rm -rf -- "$backup_stage" || true; fi
   if [[ -n $link_stage ]]; then sudo rm -rf -- "$link_stage" || true; fi
   if [[ -n $release_stage ]]; then sudo rm -rf -- "$release_stage" || true; fi
   if [[ -n $work ]]; then rm -rf -- "$work"; fi
@@ -259,34 +280,11 @@ JS
 prepare_activation() {
   link_stage=$(sudo mktemp -d "$root/.update.XXXXXXXX")
   sudo ln -s -- "$release" "$link_stage/current"
-  sudo install -d -m 0700 -o root -g root -- "$backups"
 }
 
-stop_and_back_up() {
-  local suffix
+stop_service() {
   if sudo systemctl is-active --quiet "$service"; then restart_previous=1; fi
   sudo systemctl stop "$service"
-  sudo test -f "$database" && sudo test ! -L "$database" ||
-    die "Expected a regular database file at $database."
-  backup_stage=$(sudo mktemp -d "$backups/.incoming.XXXXXXXX")
-  backup=$backups/before-$(date -u +%Y%m%dT%H%M%S%N)-run-$run_id-${backup_stage##*.}.sqlite
-  # Copy the stopped database and any recovery journals first. Opening a WAL database
-  # as root can otherwise create root-owned sidecars next to the live database.
-  sudo cp -- "$database" "$backup_stage/source.sqlite"
-  for suffix in -wal -journal; do
-    if sudo test -s "$database$suffix"; then
-      sudo cp -- "$database$suffix" "$backup_stage/source.sqlite$suffix"
-    fi
-  done
-  sudo "$node" --disable-warning=ExperimentalWarning --input-type=module - "$backup_stage" <<'JS'
-import { backup, DatabaseSync } from 'node:sqlite';
-const [stage] = process.argv.slice(2);
-process.umask(0o077);
-const db = new DatabaseSync(`${stage}/source.sqlite`);
-try { await backup(db, `${stage}/backup.sqlite`); } finally { db.close(); }
-JS
-  sudo mv -T -- "$backup_stage/backup.sqlite" "$backup"
-  printf 'Saved database backup: %s\n' "$backup"
 }
 
 switch_release() {
@@ -306,24 +304,11 @@ wait_for_health() {
     if code=$(curl -q --silent --noproxy '*' --connect-timeout 1 \
         --max-time "$((remaining < 2 ? remaining : 2))" --output /dev/null --write-out '%{http_code}' \
         "http://127.0.0.1:$port/health") && [[ $code == 200 ]] && sudo systemctl is-active --quiet "$service"; then
-      ready=1
-      break
+      return 0
     fi
     if (( SECONDS < deadline )); then sleep 1; fi
   done
-  [[ $ready == 1 ]] || die 'Pathmark did not become healthy before the deadline.'
-}
-
-rotate_backups() {
-  local listing count name
-  # Rotate only after a healthy start; leave older backups alone if the update fails.
-  listing=$(sudo find "$backups" -maxdepth 1 -type f -name 'before-*.sqlite' -printf '%f\n' | LC_ALL=C sort -r)
-  count=0
-  while IFS= read -r name; do
-    [[ $name =~ ^before-[0-9]{8}T[0-9]{15}-run-[0-9]+-[[:alnum:]]{8}\.sqlite$ ]] || continue
-    count=$((count + 1))
-    if (( count > keep )); then sudo rm -- "$backups/$name"; fi
-  done <<< "$listing"
+  die 'Pathmark did not become healthy before the deadline.'
 }
 
 lock_installation
@@ -340,13 +325,11 @@ if [[ $action == stage ]]; then
   exit 0
 fi
 
-# Stop only after the release and replacement link are ready. Back up at activation,
-# not at staging, because the previous release can continue writing in the meantime.
+# Stop only after the release and replacement link are ready.
 validate_staged_release
 maintain_host_settings
 prepare_activation
-stop_and_back_up
+stop_service
 switch_release
 wait_for_health
-rotate_backups
-printf 'Pathmark is healthy on release %s. Keeping up to %s database backups.\n' "$run_id" "$keep"
+printf 'Pathmark is healthy on release %s.\n' "$run_id"

@@ -54,10 +54,12 @@ settings unchanged. Use `node release.mjs check-config` to validate the result b
 
 For the managed systemd service, download `tools/deployment/update-server.sh` from the
 repository and follow `docs/deployment/systemd-service.md`. The script is not in this archive.
+Run `bash update-server.sh update update-server` to refresh a copy that supports self-update
+without deploying a release.
 Use `latest` to stage and activate the latest successful server artifact. Use `stage RUN_ID`
 to extract a specific release without stopping the service, and `activate RUN_ID` to switch to
-it later. You do not need to run setup for a routine update; systemd runs the new release’s
-launcher.
+it later. The updater does not create or rotate database backups. You do not need to run setup
+for a routine update; systemd runs the new release’s launcher.
 
 For a manual update, stop the service and back up SQLite. Extract to a new release directory,
 switch `/opt/pathmark/current`, start the service and repeat the smoke checks. Reuse the same
