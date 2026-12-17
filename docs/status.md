@@ -52,6 +52,11 @@ A native spike explored collection and Stop behavior; the maintained app uses Ex
 
 ## Verification
 
+- December 17, 2026: The GitHub Android artifact job stopped at `expo install --check`, before Gradle.
+  The mobile app now pins the four SDK 58 patch versions requested by that check. A frozen install,
+  `pnpm check`, the offline Expo dependency check, Android prebuild, and Android bundle export passed
+  locally. Online Expo validation, Gradle lint, and signed assembly still need a hosted run.
+
 Run `pnpm check` for lint, formatting, domain and API tests, and typechecks. Run `pnpm web:test` for browser workflows. Expo dependency checks, Expo Doctor, generated Android lint, and signed assembly cover build health. Record clean release and physical-device results separately. In particular, good agreement between rolling and offline matching on one recording does not establish field accuracy.
 
 ## Remaining questions and validations
