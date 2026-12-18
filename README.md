@@ -44,7 +44,7 @@ changing a key or installing the new package over expectations from historical b
 ## Downloadable builds and deployment
 
 Run **Build server archive** for the web app and API (runs on Node 24 or 26), or **Build Android APK** for
-the signed standalone mobile app. You can run either workflow without building the other.
+the signed standalone mobile app. Run either workflow manually, then download its files from GitHub Releases.
 See the [GitHub Variables and Secrets tables](docs/deployment/github-builds.md#one-time-github-setup)
 for required and optional build inputs. Private server settings are configured on the host, not in the build.
 [Deployment guide](docs/deployment/README.md).

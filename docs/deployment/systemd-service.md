@@ -67,7 +67,8 @@ switching with `sudo /usr/bin/node /path/to/release.mjs check-config`.
 For an existing installation using the managed launcher and standard paths, download the
 [update script from the repository](../../tools/deployment/update-server.sh). It is deliberately
 not in the server artifact. On the Linux host, run these commands as an operator with `sudo`
-access and an authenticated `gh` CLI that can read the repo and its Actions artifacts.
+access and an authenticated `gh` CLI that can read the repository and its releases.
+Actions read access is no longer needed.
 The updater also uses `curl` and `flock` (`util-linux`).
 
 ```sh
@@ -89,10 +90,12 @@ This command replaces only the script, without `sudo`, deploying a release or re
 It needs write access to the script’s directory. Review the new copy before running it. If your
 copy does not recognize the command yet, download it once using the instructions above.
 
-`latest` stages and activates the newest successful **Build server archive** run on the default
-branch that still has a downloadable server artifact. If none is available, run the workflow
-again before updating. To select a specific build, use `bash update-server.sh RUN_ID`, where
-`RUN_ID` is the numeric Actions run ID.
+`latest` stages and activates the most recently published `pathmark-server-<run ID>` release
+with both the server archive and its checksum. It ignores Android releases, drafts and
+prereleases. If there is no eligible release yet, run **Build server archive** before updating.
+To select a specific server release, run `bash update-server.sh RUN_ID` using the numeric
+suffix of its release tag. The updated script does not download old Actions artifacts, but
+already-staged releases can still be activated by run ID.
 
 To prepare something before switching, split the update into two commands. For example, when
 upgrading from a PBF-only release, make sure the old region is in the host file, then build the

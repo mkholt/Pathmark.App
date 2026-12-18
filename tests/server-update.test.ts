@@ -72,22 +72,25 @@ if [[ $1 == -v ]]; then exit 0; fi
 exec "$@"`,
       gh: `
 if [[ $1 == api ]]; then
-  case "$*" in
-    'api --hostname github.com repos/example-owner/pathmark --jq .default_branch // empty')
-      echo release-branch ;;
-    'api --hostname github.com --method GET --paginate repos/example-owner/pathmark/actions/workflows/build-server.yml/runs -f branch=release-branch -f status=success -f per_page=100 --jq .workflow_runs[].id')
-      printf '%s\\n' 6 5 4 3 ;;
-    *'/actions/runs/6/artifacts -f name=pathmark-server-6'*|*'/actions/runs/5/artifacts -f name=pathmark-server-5'*)
-      [[ $MODE != lookup-failed ]] || exit 1
-      echo false ;;
-    *'/actions/runs/4/artifacts -f name=pathmark-server-4'*|*'/actions/runs/3/artifacts -f name=pathmark-server-3'*)
-      if [[ $MODE == no-artifact ]]; then echo false; else echo true; fi ;;
-    *) echo "Unexpected GitHub API call: $*" >&2; exit 1 ;;
+  [[ $# == 7 && $2 == --hostname && $3 == github.com && $4 == --paginate &&
+     $5 == 'repos/example-owner/pathmark/releases?per_page=100' && $6 == --jq ]] || exit 1
+  [[ $7 == *'.draft == false and .prerelease == false and .published_at != null'* &&
+     $7 == *'test("^pathmark-server-[1-9][0-9]*$")'* &&
+     $7 == *'.name == "pathmark-server.tar.gz" and .state == "uploaded"'* &&
+     $7 == *'.name == "pathmark-server-SHA256SUMS.txt" and .state == "uploaded"'* ]] || exit 1
+  # Mock gh's filtered TSV, in API order (not publication order).
+  case $MODE in
+    no-release) ;;
+    lookup-failed) exit 1 ;;
+    *) printf '%s\\t%s\\n' 2026-12-14T17:00:00Z pathmark-server-3 2026-12-16T17:00:00Z pathmark-server-4 ;;
   esac
   exit 0
 fi
-[[ $MODE != no-download && $1 == run && $2 == download && $5 == example-owner/pathmark && $7 == "pathmark-server-$3" ]] || exit 1
-work="\${@: -1}"
+[[ $MODE != no-download && $# == 11 && $1 == release && $2 == download &&
+   $3 =~ ^pathmark-server-[1-9][0-9]*$ && $4 == --repo && $5 == github.com/example-owner/pathmark &&
+   $6 == --dir && $8 == --pattern && $9 == pathmark-server.tar.gz &&
+   \${10} == --pattern && \${11} == pathmark-server-SHA256SUMS.txt ]] || exit 1
+work="$7"
 mkdir -p "$work/content/apps/api/src"
 touch "$work/content/release.mjs" "$work/content/apps/api/src/main.mjs"
 if [[ $MODE == unhealthy || $MODE == healthy ]]; then
@@ -96,7 +99,8 @@ if [[ $MODE == unhealthy || $MODE == healthy ]]; then
 fi
 if [[ $MODE == incomplete ]]; then rm "$work/content/apps/api/src/main.mjs"; fi
 (cd "$work" && tar -czf pathmark-server.tar.gz -C content . && sha256sum pathmark-server.tar.gz > pathmark-server-SHA256SUMS.txt)
-if [[ $MODE == bad-checksum ]]; then echo corrupt >> "$work/pathmark-server.tar.gz"; fi`,
+if [[ $MODE == bad-checksum ]]; then echo corrupt >> "$work/pathmark-server.tar.gz"; fi
+if [[ $MODE == missing-checksum ]]; then rm "$work/pathmark-server-SHA256SUMS.txt"; fi`,
       systemctl: `
 case "$1 $2" in
   'show --property=ExecStart') printf '{ path=%s ; argv[]=%s %s/release.mjs start --systemd ; }\\n' "$NODE" "$NODE" "$CURRENT" ;;
@@ -151,14 +155,19 @@ fi`,
     ]) {
       assert.equal(runArgs(args).status, 2);
     }
-    const unavailable = runArgs(['latest'], 'no-artifact');
+    const unavailable = runArgs(['latest'], 'no-release');
     assert.equal(unavailable.status, 1);
-    assert.match(unavailable.stderr, /No successful server build/);
+    assert.match(unavailable.stderr, /No published server release has both download files/);
     const lookupFailed = runArgs(['latest'], 'lookup-failed');
     assert.equal(lookupFailed.status, 1);
-    assert.match(lookupFailed.stderr, /Could not check the server artifact for run 6/);
+    assert.match(lookupFailed.stderr, /Could not list server releases/);
 
     assert.notEqual(run(1, 'bad-checksum', 'stage').status, 0);
+    assert.match(run(1, 'missing-checksum', 'stage').stderr, /missing the archive or checksum/);
+    assert.match(
+      run(1, 'no-download', 'stage').stderr,
+      /Could not download server release pathmark-server-1/,
+    );
     assert.match(run(1, 'incomplete', 'stage').stderr, /missing the server launcher or API/);
     assert.deepEqual(await readdir(join(root, 'releases')), ['old']);
     assert.equal(await readlink(current), old);
@@ -230,7 +239,7 @@ fi`,
 
     const recovered = runArgs(['latest']);
     assert.equal(recovered.status, 0, recovered.stderr);
-    assert.match(recovered.stdout, /Downloading server artifact for run 4/);
+    assert.match(recovered.stdout, /Downloading server release pathmark-server-4/);
     assert.equal(await readlink(current), join(root, 'releases', 'pathmark-4'));
     assert.equal(await readFile(config, 'utf8'), migrated);
     await assertBackupsUnchanged();

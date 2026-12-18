@@ -35,7 +35,7 @@ when the diff does not touch the mobile app, shared packages, Android build tool
 configuration. Manual runs and pushes without a usable comparison base run Android lint in full.
 
 SHA-pinned Actions use Node 24/JDK 17/SDK 37; PR jobs receive no signing secrets or release uploads.
-The manual default-branch workflows **Build server archive** and **Build Android APK** produce their artifacts
+The manual default-branch workflows **Build server archive** and **Build Android APK** publish GitHub releases
 independently. Update any required branch status from `M0 checks` to `Repository checks` when adopting the rename.
 
 PowerShell/Groovy helpers are not covered by ESLint. Source regression/syntax checks and native builds cover
