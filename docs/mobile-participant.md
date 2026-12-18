@@ -34,6 +34,28 @@ or remove saved walks. Older builds did not store the origin of pending walks. T
 the device and are not adopted or uploaded after setup. Share any pending walks with the old build
 before upgrading. Stop and final save still work without an address or network connection.
 
+## Troubleshoot sign-in
+
+On the sign-in screen, tap **Continue with Google**, then **Sign-in diagnostics**. The report shows
+which step failed or is still in progress. Use **Copy report** to share it with your organizer or
+server operator. The app keeps it in memory for the latest button press only; the report contains
+no account details, tokens, server address, or raw errors, and is not uploaded automatically.
+
+- **Configure Google sign-in / Check Google Play Services / Sign in with Google:** the app has not
+  contacted Pathmark. Check the build's Google Web client ID, the installed APK's package and signing
+  certificate registration, or Google Play Services, depending on the failed step.
+- **Get a Google ID token for Pathmark:** the Google prompt succeeded, but the app could not obtain
+  a usable token from the same Google account. Retry sign-in and share the step and code if it repeats.
+- **Contact the Pathmark server:** no HTTP response was available to the app. Check that the saved
+  HTTPS address opens on the same phone and does not redirect or show a certificate warning.
+- **Verify the session with Pathmark:** an HTTP response arrived. `401 UNAUTHORIZED` means there
+  was no verified Pathmark session; the operator should check Google token verification and the
+  configured Web client ID. `403 FORBIDDEN` means the account lacks beta access. If the app received
+  an HTTP status without a Pathmark rejection code, check the server and reverse proxy's API routing
+  and response, not just whether the homepage opens.
+- **Save the account on this device / Mark the server verified on this device:** Pathmark accepted
+  sign-in, but the phone could not finish saving it. Retry and share the report if it repeats.
+
 ## Participant workflow
 
 - Sign in with Google, create/review a supported small-area map, or review and redeem an invitation.

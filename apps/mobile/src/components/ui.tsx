@@ -169,6 +169,14 @@ export function PrivateScreen({ children }: { children: ReactNode }) {
             }}
           />
         )}
+        <Notice error>{auth.error}</Notice>
+        {auth.signInReport && (
+          <Action
+            secondary
+            title="Sign-in diagnostics"
+            onPress={() => router.push('/sign-in-diagnostics')}
+          />
+        )}
         <Action
           secondary
           title="Privacy"
@@ -200,7 +208,6 @@ export function PrivateScreen({ children }: { children: ReactNode }) {
             )
           }
         />
-        <Notice error>{auth.error}</Notice>
       </View>
     </Screen>
   );

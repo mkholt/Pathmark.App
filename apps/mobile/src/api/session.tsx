@@ -11,8 +11,10 @@ import {
 } from 'react';
 import { GoogleSignin } from '@react-native-google-signin/google-signin';
 import { TRPCClientError } from '@trpc/client';
+import type { AppRouter } from '@pathmark/api/router';
 import { participantStore } from '@/participant';
 import { connectionStore } from '@/connection-store';
+import { signInTrace, type SignInFailure, type SignInReport } from '@/api/sign-in-diagnostics';
 import {
   createMobileApi,
   singleFlight,
@@ -32,6 +34,7 @@ type Auth = {
   loading: boolean;
   offline: boolean;
   error: string;
+  signInReport: SignInReport | null;
   signIn: () => Promise<void>;
   retry: () => Promise<void>;
   signOut: () => Promise<void>;
@@ -62,6 +65,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [offline, setOffline] = useState(false);
   const [error, setError] = useState('');
+  const [signInReport, setSignInReport] = useState<SignInReport | null>(null);
   const generation = useRef(0);
   const running = useRef(false);
   const enabled = useRef(false);
@@ -75,12 +79,18 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       let client: MobileApi | undefined;
       let verifiedOnline = false;
       let subject: string | undefined;
+      let trace = interactive ? signInTrace(setSignInReport) : undefined;
+      let reason: SignInFailure | undefined;
+      trace?.start('configuration');
       try {
         if (process.env.EXPO_OS === 'web')
           throw new Error('Use the web workspace for browser sign-in.');
         if (!interactive && !(await connectionStore.hasVerified(origin))) return;
         const clientId = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID?.trim();
-        if (!clientId) throw new Error('Google sign-in is not configured in this build.');
+        if (!clientId) {
+          reason = 'CLIENT_ID_MISSING';
+          throw new Error('Google sign-in is not configured in this build.');
+        }
         GoogleSignin.configure({ webClientId: clientId });
         if (!interactive && !GoogleSignin.hasPreviousSignIn()) return;
         enabled.current = true;
@@ -95,6 +105,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
               !restored.data.idToken ||
               (subject !== undefined && restored.data.user.id !== subject)
             ) {
+              if (trace) {
+                reason =
+                  restored.type !== 'success'
+                    ? 'SIGN_IN_REQUIRED'
+                    : !restored.data.idToken
+                      ? 'NO_ID_TOKEN'
+                      : 'ACCOUNT_MISMATCH';
+              }
               enabled.current = false;
               setApi(null);
               setSession(null);
@@ -121,45 +139,73 @@ export function SessionProvider({ children }: { children: ReactNode }) {
               .then((store) => store.clearAccount())
               .catch(() => undefined);
           },
-          nativeFetch,
+          async (url, init) => {
+            trace?.start('pathmark-request');
+            const response = await nativeFetch(url, init);
+            trace?.start('pathmark-response', response.status);
+            return response;
+          },
         );
-        await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: interactive });
+        trace?.start('play-services');
+        if (!(await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: interactive }))) {
+          reason = 'PLAY_SERVICES_NOT_AVAILABLE';
+          throw new Error('Google Play Services unavailable.');
+        }
+        trace?.start('google-sign-in');
         const result = interactive
           ? await GoogleSignin.signIn()
           : await GoogleSignin.signInSilently();
         if (result.type !== 'success') {
+          trace?.cancel();
           enabled.current = false;
           return;
         }
         subject = result.data.user.id;
+        trace?.start('google-session-token');
         const verified = await client.getSession.query();
+        if (!verified) throw new Error('Pathmark returned no session.');
         verifiedOnline = true;
         if (generation.current === revision && enabled.current) {
+          trace?.start('local-account-save');
           await (await participantStore(origin)).cacheAccount(result.data.user.id, verified);
-          if (interactive) await connectionStore.markVerified(origin);
+          if (interactive) {
+            trace?.start('local-server-save');
+            await connectionStore.markVerified(origin);
+          }
+          trace?.complete();
           setSession(verified);
           setApi(client);
           setOffline(false);
         }
       } catch (cause) {
-        const status =
-          cause instanceof TRPCClientError
-            ? (cause.data as { httpStatus?: number } | undefined)?.httpStatus
-            : undefined;
+        const rpcError =
+          cause instanceof TRPCClientError ? (cause as TRPCClientError<AppRouter>) : undefined;
+        const data = rpcError?.data;
+        const status = data?.httpStatus;
+        const rejection =
+          data?.code === 'UNAUTHORIZED' || data?.code === 'FORBIDDEN' ? data.code : undefined;
+        // The tRPC link wraps SDK errors from its token callback. Report the allowlisted SDK code.
+        trace?.fail(rpcError ? rpcError.cause : cause, reason ?? rejection);
         // Only the SDK's same saved account can open its last verified offline cache. The server
         // remains authoritative for every read/mutation; denied credentials never use this fallback.
-        const current = process.env.EXPO_OS !== 'web' ? GoogleSignin.getCurrentUser() : null;
-        subject ??= current?.user.id;
-        const cached =
+        let cached: Session | null = null;
+        if (
           !verifiedOnline &&
           !interactive &&
           client &&
           enabled.current &&
           status !== 401 &&
           status !== 403 &&
-          current
-            ? await (await participantStore(origin)).account(current.user.id).catch(() => null)
-            : null;
+          process.env.EXPO_OS !== 'web'
+        ) {
+          try {
+            const current = GoogleSignin.getCurrentUser();
+            subject ??= current?.user.id;
+            if (current) cached = await (await participantStore(origin)).account(current.user.id);
+          } catch {
+            // An unavailable SDK account or local store must not mask the original failure.
+          }
+        }
         if (generation.current === revision) {
           if (cached && client) {
             setSession(cached);
@@ -169,10 +215,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
             setError(
               status === 403
                 ? 'This Google account does not have beta access. Ask a Pathmark admin to add your Google account email.'
-                : 'Sign-in could not complete. Check your connection, API origin and Google configuration, then retry.',
+                : interactive
+                  ? 'Sign-in could not complete. Open Sign-in diagnostics to see where it stopped.'
+                  : 'Sign-in could not complete. Try Continue with Google.',
             );
         }
       } finally {
+        trace = undefined; // Later API calls must not update this attempt.
         running.current = false;
         if (generation.current === revision) setLoading(false);
       }
@@ -190,6 +239,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     generation.current++;
     setApi(null);
     setSession(null);
+    setSignInReport(null);
     setError('');
     setOffline(false);
     try {
@@ -225,6 +275,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     running.current = true;
     setLoading(true);
     setError('');
+    setSignInReport(null);
     setApi(null);
     setOffline(false);
     enabled.current = false;
@@ -253,6 +304,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         loading,
         offline,
         error,
+        signInReport,
         signIn: () => connect(true),
         retry: () => connect(),
         signOut,
