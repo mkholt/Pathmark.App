@@ -3,6 +3,7 @@
 **Build server archive** builds the web app and API together. **Build Android APK** builds the
 signed standalone mobile app. Run either workflow on its own. Both run manually on GitHub
 runners, not EAS, and use the `distribution` environment on the repository's default branch.
+Each workflow publishes a GitHub release using `gh` and its built-in `GITHUB_TOKEN`.
 PR checks never receive signing secrets or publish installable builds.
 
 ## Android identity transition
@@ -17,7 +18,7 @@ and **Secrets** for signing credentials. Neither workflow reads retired names or
 for public settings under Secrets. Consider requiring approval on the `distribution`
 environment if it holds signing credentials.
 
-Configure only the rows for the artifacts you build. The server build requires one Variable and
+Configure only the rows for the releases you build. The server build requires one Variable and
 no custom Secrets. The Android build requires two Variables and four signing Secrets. They share
 `GOOGLE_WEB_CLIENT_ID`.
 
@@ -91,7 +92,7 @@ key even if its password and alias are valid. Keep a secure backup of the key; d
 the keystore or signing configuration. The workflow refuses missing or mismatched credentials,
 never generates a key, and never signs release builds with the Android debug key. The key
 is staged privately in the runner temporary directory only during signing and removed in
-`finally`; artifact uploads use an explicit APK/checksum/metadata allowlist.
+`finally`; the release includes only the APK, its checksum and build metadata.
 
 Register a Google Android OAuth client for package `dk.pathmark.app` and the chosen
 certificate (Google may ask for SHA-1, distinct from the SHA-256 verification setting).
@@ -105,13 +106,17 @@ or console credentials are needed in Actions.
    must already be on the repository's default branch.
 2. Select **Run workflow**, choose the default branch, then start the run. Each workflow uses
    only its own build settings. To build both, start both workflows separately.
-3. Open the completed run's **Artifacts** section:
-   - `pathmark-server-<run ID>`: ZIP containing `pathmark-server.tar.gz` and its checksum.
-   - `pathmark-android-<run number>`: ZIP containing `pathmark-release.apk`, checksum and build metadata.
-4. Downloads are retained for **14 days**. Keep any wanted release separately in private
-   storage. These are Actions artifacts, not public GitHub Releases or automatic deployments.
+3. After the run succeeds, open the repository’s **Releases** page and download the files directly:
+   - `pathmark-server-<run ID>`: `pathmark-server.tar.gz` and `pathmark-server-SHA256SUMS.txt`.
+   - `pathmark-android-<run number>`: `pathmark-release.apk`, `SHA256SUMS.txt` and `build-info.json`.
 
-Each release workflow runs checks specific to its artifact. The server workflow checks the
+Releases follow the repository’s visibility and do not expire on the old 14-day Actions artifact
+schedule. Use the private distribution repository for builds that should not be public. Publishing
+is not a deployment. Android releases do not replace the repository’s **Latest** badge; look for
+the newest Android release on **Releases**. To publish another build after a successful release,
+start a new run rather than rerunning the same one, which uses the same tag.
+
+Each workflow runs checks specific to its release. The server workflow checks the
 API and web app, runs API and browser tests, and verifies the web publication output and
 compiled server archive. The Android workflow checks the mobile app and launcher assets,
 runs Expo dependency checks and Doctor, lints and compiles the generated release project,
@@ -133,7 +138,7 @@ Its tar format preserves relative dependency links. Treat it as a Linux server a
 local Windows builds use local junctions and are not the distributed archive.
 
 ```sh
-# First unzip the Actions download, then verify the archive:
+# Download the archive and checksum into the same directory, then verify:
 sha256sum -c pathmark-server-SHA256SUMS.txt
 # Use a NEW release directory, never one containing an existing release.
 sudo mkdir -p /opt/pathmark/releases
@@ -155,7 +160,7 @@ of the bundled public settings. See the archive’s `README.md` for updates.
 
 ## Phone: install the APK
 
-Unzip the Android download, transfer `pathmark-release.apk` to the phone, and open it.
+Download `pathmark-release.apk`, transfer it to the phone, and open it.
 Allow installation from that trusted source when Android asks. With USB debugging enabled,
 you can instead use `adb install -r pathmark-release.apk`. The release embeds its JavaScript
 and does not require Metro, Expo Go or a development machine. Use trusted, reachable HTTPS

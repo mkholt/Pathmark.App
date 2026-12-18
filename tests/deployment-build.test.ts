@@ -83,16 +83,20 @@ const serverWorkflow = releaseWorkflow('build-server.yml');
 // Preserve this existing workflow's run-number sequence for Android updates.
 const androidWorkflow = releaseWorkflow('build-artifacts.yml');
 
-test('server and Android releases are independently dispatched and upload only their own artifacts', () => {
-  for (const [target, workflow, paths] of [
+test('server and Android releases are independently dispatched and publish only their own assets', () => {
+  for (const [target, workflow, tag, latest, paths] of [
     [
       'server',
       serverWorkflow,
+      'pathmark-server-$GITHUB_RUN_ID',
+      true,
       ['builds/pathmark-server.tar.gz', 'builds/pathmark-server-SHA256SUMS.txt'],
     ],
     [
       'android',
       androidWorkflow,
+      'pathmark-android-$GITHUB_RUN_NUMBER',
+      false,
       [
         'builds/android/pathmark-release.apk',
         'builds/android/SHA256SUMS.txt',
@@ -112,13 +116,19 @@ test('server and Android releases are independently dispatched and upload only t
       ),
     );
     assert.doesNotMatch(workflow, /^ +needs:/m);
-    assert.deepEqual(
-      [...workflow.matchAll(/^ {10}path: \|\n((?: {12}[^\n]+\n)+)/gm)].map(([, lines]) =>
-        lines.trim().split(/\n +/),
-      ),
-      [paths],
+    assert.match(workflow, /environment: distribution\n {4}permissions:\n {6}contents: write/);
+    assert.equal(workflow.match(/contents: write/g)?.length, 1);
+    assert.doesNotMatch(workflow, /actions\/upload-artifact@/);
+    const publish = workflow.slice(workflow.lastIndexOf('      - name:'));
+    assert.match(publish, /GH_TOKEN: \$\{\{ github.token \}\}/);
+    assert.ok(publish.includes(`gh release create "${tag}"`));
+    assert.ok(
+      publish.includes(`--repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest=${latest}`),
     );
-    assert.equal(workflow.match(/actions\/upload-artifact@/g)?.length, 1);
+    assert.deepEqual(
+      [...publish.matchAll(/^ {12}(builds\/[^\s]+)(?: \\)?$/gm)].map(([, path]) => path),
+      paths,
+    );
   }
   assert.match(androidWorkflow, /GITHUB_RUN_NUMBER \+ 12/);
 });
@@ -184,9 +194,13 @@ test('release workflows inject only their own build settings and scope signing t
       key,
       expression,
     ]);
-  assert.deepEqual(injections(serverWorkflow), Object.entries(serverInjections));
+  assert.deepEqual(injections(serverWorkflow), [
+    ...Object.entries(serverInjections),
+    ['GH_TOKEN', 'github.token'],
+  ]);
   assert.deepEqual(injections(beforeSigning), Object.entries(androidInjections));
   assert.deepEqual(injections(signingStep), Object.entries(signingInjections));
+  assert.deepEqual(injections(laterSteps.join('')), [['GH_TOKEN', 'github.token']]);
   assert.doesNotMatch(serverWorkflow + beforeSigning + laterSteps.join(''), /\bsecrets\./);
 });
 

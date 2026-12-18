@@ -6,7 +6,7 @@ usage() {
   cat <<'HELP'
 Usage:
   bash update-server.sh RUN_ID                Stage and activate
-  bash update-server.sh latest                Stage and activate the latest successful server artifact
+  bash update-server.sh latest                Stage and activate the latest published server release
   bash update-server.sh stage RUN_ID          Download, verify and extract only
   bash update-server.sh activate RUN_ID       Activate a staged release
   bash update-server.sh update update-server  Fetch a fresh copy of this script
@@ -64,29 +64,24 @@ if [[ $action == self-update ]]; then
 fi
 
 find_latest_run() {
-  local branch runs candidate available
-  branch=$(gh api --hostname github.com "repos/$repo" --jq '.default_branch // empty') && [[ -n $branch ]] ||
-    die 'Could not find the default branch. Check GitHub CLI access to the repository.'
-  # GitHub lists runs newest first. Check that each successful run still has its archive.
-  runs=$(gh api --hostname github.com --method GET --paginate "repos/$repo/actions/workflows/build-server.yml/runs" \
-    -f "branch=$branch" -f status=success -f per_page=100 --jq '.workflow_runs[].id') ||
-    die 'Could not list successful server builds. Check GitHub CLI access to Actions.'
-  while IFS= read -r candidate; do
-    [[ -n $candidate ]] || continue
-    [[ $candidate =~ ^[1-9][0-9]*$ ]] || die 'GitHub returned an invalid server run ID.'
-    available=$(gh api --hostname github.com --method GET "repos/$repo/actions/runs/$candidate/artifacts" \
-      -f "name=pathmark-server-$candidate" \
-      --jq ".artifacts | any(.name == \"pathmark-server-$candidate\" and .expired == false)") ||
-      die "Could not check the server artifact for run $candidate. Check GitHub CLI access to Actions."
-    if [[ $available == true ]]; then
-      printf '%s\n' "$candidate"
-      return
-    fi
-  done <<< "$runs"
-  die 'No successful server build on the default branch has a downloadable artifact. Run Build server archive and try again.'
+  local latest tag
+  # The repo-wide Latest can point to a different product. Sort by publication time across all pages.
+  latest=$(gh api --hostname github.com --paginate "repos/$repo/releases?per_page=100" --jq '
+    .[] | select(.draft == false and .prerelease == false and .published_at != null)
+    | select(.tag_name | test("^pathmark-server-[1-9][0-9]*$"))
+    | select(.assets | any(.name == "pathmark-server.tar.gz" and .state == "uploaded"))
+    | select(.assets | any(.name == "pathmark-server-SHA256SUMS.txt" and .state == "uploaded"))
+    | [.published_at, .tag_name] | @tsv
+  ' | LC_ALL=C sort -r | sed -n '1p') ||
+    die 'Could not list server releases. Check GitHub CLI access to the repository.'
+  [[ -n $latest ]] || die 'No published server release has both download files. Run Build server archive and try again.'
+  tag=${latest#*$'\t'}
+  [[ $tag =~ ^pathmark-server-([1-9][0-9]*)$ ]] || die 'GitHub returned an invalid server release tag.'
+  printf '%s\n' "${BASH_REMATCH[1]}"
 }
 
 if [[ $action == latest ]]; then run_id=$(find_latest_run); fi
+release_tag=pathmark-server-$run_id
 root=/opt/pathmark
 releases=$root/releases
 current=$root/current
@@ -95,6 +90,7 @@ service=pathmark.service
 config=/etc/pathmark/server.env
 database=/var/lib/pathmark/pathmark.sqlite
 archive=pathmark-server.tar.gz
+checksum=pathmark-server-SHA256SUMS.txt
 marker=.pathmark-staged
 
 work= release_stage= link_stage= restart_previous=0
@@ -155,10 +151,12 @@ JS
 
 download_archive() {
   local digest filename
-  printf 'Downloading server artifact for run %s.\n' "$run_id"
-  gh run download "$run_id" --repo "$repo" --name "pathmark-server-$run_id" --dir "$work"
+  printf 'Downloading server release %s.\n' "$release_tag"
+  gh release download "$release_tag" --repo "github.com/$repo" --dir "$work" \
+    --pattern "$archive" --pattern "$checksum" || die "Could not download server release $release_tag."
+  [[ -f $work/$archive && -f $work/$checksum ]] || die "Server release $release_tag is missing the archive or checksum."
   # Check the exact archive we will extract, not any other filenames in the checksum file.
-  read -r digest filename < "$work/pathmark-server-SHA256SUMS.txt"
+  read -r digest filename < "$work/$checksum"
   [[ $digest =~ ^[[:xdigit:]]{64}$ && $filename == "$archive" ]] || die 'Invalid archive checksum file.'
   (cd "$work" && printf '%s  %s\n' "$digest" "$archive" | sha256sum --check --strict)
 }
