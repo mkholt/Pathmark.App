@@ -25,6 +25,7 @@ export default function RootLayout() {
           <Stack.Screen name="account" options={{ title: 'Account' }} />
           <Stack.Screen name="debugging" options={{ title: 'Debugging' }} />
           <Stack.Screen name="private-recordings" options={{ title: 'Private recordings' }} />
+          <Stack.Screen name="sign-in-diagnostics" options={{ title: 'Sign-in diagnostics' }} />
           <Stack.Screen name="google-test" options={{ title: 'Google compatibility' }} />
           <Stack.Screen name="+not-found" options={{ title: 'Not found' }} />
         </Stack>

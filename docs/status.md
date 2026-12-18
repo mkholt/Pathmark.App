@@ -17,6 +17,10 @@ This register separates implemented software from deployment and field acceptanc
   and saves the address before Google sign-in; APK builds no longer require it. Pending walks are scoped
   to server and account without adopting unbound legacy records. Real Android camera-to-browser-to-app
   handoff, address persistence across restart and live sign-in remain to be verified on a signed build.
+- Android sign-in diagnostics: the sign-in screen exposes a copyable, in-memory report of the latest
+  interactive attempt, separating Google setup/token acquisition, API transport/verification, and
+  local saves. It does not include identities, tokens, server addresses or raw errors. Verify the
+  screen and reported stages on a signed APK under AUTH-01.
 - Matching: conservative rolling HMM on immutable graph/policy/settings identities; confirmed roadway intervals/IDs only.
 - Sharing: finalized original-owner outbox, explicit submission and durably stored server receipts. Walk-specific
   rejections do not block other eligible submissions. There is no raw GPS endpoint.
@@ -59,6 +63,10 @@ PostgreSQL/PostGIS or another multi-instance store requires a separately scoped 
 A native spike explored collection and Stop behavior; the maintained app uses Expo SDK services and a TypeScript Stop service instead. See the [architecture decisions](decisions/) for rationale.
 
 ## Verification
+
+- December 18, 2026: Sign-in diagnostics passed `pnpm check`, the offline Expo dependency
+  check, Android prebuild, and Android bundle export. Online Expo metadata checks did not complete;
+  generated Android lint needs a Java/Android toolchain. The report still needs a signed APK test.
 
 - December 17, 2026: The GitHub Android artifact job stopped at `expo install --check`, before Gradle.
   The mobile app now pins the four SDK 58 patch versions requested by that check. A frozen install,
