@@ -1,5 +1,6 @@
 import { Text, View } from 'react-native';
 import { Redirect, router } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSession } from '@/api/session';
 import { useAreas } from '@/hooks/use-areas';
 import { Action, ConnectionLoading, Loading, Notice, PrivateScreen, Screen } from '@/components/ui';
@@ -7,6 +8,7 @@ import { styles, tokens } from '@/theme';
 
 export default function AreasRoute() {
   const { origin } = useSession();
+  const insets = useSafeAreaInsets();
   if (origin === undefined) return <ConnectionLoading />;
   if (!origin) return <Redirect href="/connect" />;
   return (
@@ -14,7 +16,15 @@ export default function AreasRoute() {
       <PrivateScreen>
         <Areas />
       </PrivateScreen>
-      <View style={{ padding: tokens.space.lg, backgroundColor: tokens.color.background }}>
+      <View
+        style={{
+          padding: tokens.space.lg,
+          paddingBottom: insets.bottom + tokens.space.lg,
+          paddingLeft: insets.left + tokens.space.lg,
+          paddingRight: insets.right + tokens.space.lg,
+          backgroundColor: tokens.color.background,
+        }}
+      >
         <Action
           secondary
           title="Private recordings"

@@ -8,16 +8,15 @@ export type SignInStage =
   | 'pathmark-request'
   | 'pathmark-response'
   | 'local-account-save'
-  | 'local-server-save';
+  | 'local-server-save'
+  | 'session-active'
+  | 'session-ended';
+
+export type SessionEndReason =
+  'SIGN_IN_REQUIRED' | 'NO_ID_TOKEN' | 'ACCOUNT_MISMATCH' | 'UNAUTHORIZED';
 
 export type SignInFailure =
-  | 'CLIENT_ID_MISSING'
-  | 'PLAY_SERVICES_NOT_AVAILABLE'
-  | 'SIGN_IN_REQUIRED'
-  | 'NO_ID_TOKEN'
-  | 'ACCOUNT_MISMATCH'
-  | 'UNAUTHORIZED'
-  | 'FORBIDDEN';
+  SessionEndReason | 'CLIENT_ID_MISSING' | 'PLAY_SERVICES_NOT_AVAILABLE' | 'FORBIDDEN';
 
 type Step = {
   stage: SignInStage;
@@ -55,6 +54,21 @@ export function signInTrace(publish: (report: SignInReport) => void, clock = Dat
       publish([...finished, current]);
     },
     complete: () => finish('completed'),
+    sessionEnded(code: SessionEndReason) {
+      const last = finished.at(-1);
+      if (last?.stage !== 'session-active' || last.status !== 'completed') return;
+      finished = [
+        ...finished,
+        {
+          stage: 'session-ended',
+          status: 'failed',
+          elapsedMs: elapsedMs(),
+          code,
+          ...(code === 'UNAUTHORIZED' && { httpStatus: 401 }),
+        },
+      ];
+      publish(finished);
+    },
     cancel: () => finish('cancelled'),
     fail(cause: unknown, reason?: SignInFailure) {
       if (!current) return;

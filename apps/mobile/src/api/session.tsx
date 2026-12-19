@@ -14,11 +14,18 @@ import { TRPCClientError } from '@trpc/client';
 import type { AppRouter } from '@pathmark/api/router';
 import { participantStore } from '@/participant';
 import { connectionStore } from '@/connection-store';
-import { signInTrace, type SignInFailure, type SignInReport } from '@/api/sign-in-diagnostics';
 import {
+  signInTrace,
+  type SessionEndReason,
+  type SignInFailure,
+  type SignInReport,
+} from '@/api/sign-in-diagnostics';
+import {
+  activeSession,
   createMobileApi,
   singleFlight,
   mobileError,
+  type ActiveSession,
   type MobileApi,
   type Session,
 } from '@/api/client';
@@ -60,10 +67,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     void loadConnection();
   }, [loadConnection]);
-  const [session, setSession] = useState<Session | null>(null);
-  const [api, setApi] = useState<MobileApi | null>(null);
+  const [active, setActive] = useState<ActiveSession | null>(null);
+  const session = active?.session ?? null;
+  const api = active?.api ?? null;
+  const offline = active?.offline ?? false;
   const [loading, setLoading] = useState(true);
-  const [offline, setOffline] = useState(false);
   const [error, setError] = useState('');
   const [signInReport, setSignInReport] = useState<SignInReport | null>(null);
   const generation = useRef(0);
@@ -79,7 +87,25 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       let client: MobileApi | undefined;
       let verifiedOnline = false;
       let subject: string | undefined;
-      let trace = interactive ? signInTrace(setSignInReport) : undefined;
+      const attempt = interactive ? signInTrace(setSignInReport) : undefined;
+      let trace = attempt; // Record transport stages only during the initial session check.
+      const isCurrent = () => enabled.current && generation.current === revision;
+      const endSession = (code: SessionEndReason) => {
+        if (!isCurrent()) return;
+        enabled.current = false;
+        setActive(null);
+        attempt?.sessionEnded(code);
+        setError(
+          code === 'UNAUTHORIZED'
+            ? 'Pathmark rejected the session. Sign in again. Local walks remain on this device.'
+            : code === 'ACCOUNT_MISMATCH'
+              ? 'The signed-in account changed. Sign in again; local walks stay with their original account.'
+              : 'Google could not restore your sign-in. Sign in again. Local walks remain on this device.',
+        );
+        void participantStore(origin)
+          .then((store) => store.clearAccount())
+          .catch(() => undefined);
+      };
       let reason: SignInFailure | undefined;
       trace?.start('configuration');
       try {
@@ -97,48 +123,27 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         client = createMobileApi(
           origin,
           singleFlight(async () => {
-            if (!enabled.current || generation.current !== revision)
-              throw new Error('Session ended.');
+            if (!isCurrent()) throw new Error('Session ended.');
             const restored = await GoogleSignin.signInSilently();
+            if (!isCurrent()) throw new Error('Session ended.');
             if (
               restored.type !== 'success' ||
               !restored.data.idToken ||
               (subject !== undefined && restored.data.user.id !== subject)
             ) {
-              if (trace) {
-                reason =
-                  restored.type !== 'success'
-                    ? 'SIGN_IN_REQUIRED'
-                    : !restored.data.idToken
-                      ? 'NO_ID_TOKEN'
-                      : 'ACCOUNT_MISMATCH';
-              }
-              enabled.current = false;
-              setApi(null);
-              setSession(null);
-              setError(
-                'The signed-in account changed. Sign in again; local walks stay with their original account.',
-              );
-              void participantStore(origin)
-                .then((store) => store.clearAccount())
-                .catch(() => undefined);
+              const code =
+                restored.type !== 'success'
+                  ? 'SIGN_IN_REQUIRED'
+                  : !restored.data.idToken
+                    ? 'NO_ID_TOKEN'
+                    : 'ACCOUNT_MISMATCH';
+              if (trace) reason = code;
+              endSession(code);
               throw new Error('Sign in again.');
             }
-            if (!enabled.current || generation.current !== revision)
-              throw new Error('Session ended.');
             return restored.data.idToken;
           }),
-          () => {
-            if (generation.current !== revision) return;
-            enabled.current = false;
-            setApi(null);
-            setSession(null);
-            setOffline(false);
-            setError('Your session expired. Sign in again. Local walks remain on this device.');
-            void participantStore(origin)
-              .then((store) => store.clearAccount())
-              .catch(() => undefined);
-          },
+          () => endSession('UNAUTHORIZED'),
           async (url, init) => {
             trace?.start('pathmark-request');
             const response = await nativeFetch(url, init);
@@ -172,10 +177,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
             trace?.start('local-server-save');
             await connectionStore.markVerified(origin);
           }
+          trace?.start('session-active');
+          setActive(activeSession(verified, client));
           trace?.complete();
-          setSession(verified);
-          setApi(client);
-          setOffline(false);
         }
       } catch (cause) {
         const rpcError =
@@ -208,9 +212,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         }
         if (generation.current === revision) {
           if (cached && client) {
-            setSession(cached);
-            setApi(client);
-            setOffline(true);
+            setActive(activeSession(cached, client, true));
           } else
             setError(
               status === 403
@@ -237,11 +239,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setLoading(true);
     enabled.current = false;
     generation.current++;
-    setApi(null);
-    setSession(null);
+    setActive(null);
     setSignInReport(null);
     setError('');
-    setOffline(false);
     try {
       const results = await Promise.allSettled([
         participantStore(origin).then((store) => store.clearAccount()),
@@ -276,8 +276,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setLoading(true);
     setError('');
     setSignInReport(null);
-    setApi(null);
-    setOffline(false);
+    setActive(null);
     enabled.current = false;
     generation.current++;
     try {

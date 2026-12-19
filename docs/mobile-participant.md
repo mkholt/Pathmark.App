@@ -37,9 +37,11 @@ before upgrading. Stop and final save still work without an address or network c
 ## Troubleshoot sign-in
 
 On the sign-in screen, tap **Continue with Google**, then **Sign-in diagnostics**. The report shows
-which step failed or is still in progress. Use **Copy report** to share it with your organizer or
-server operator. The app keeps it in memory for the latest button press only; the report contains
-no account details, tokens, server address, or raw errors, and is not uploaded automatically.
+which step failed or is still in progress, and whether the app currently has an active session.
+If it says **Signed in to Pathmark**, tap **Open Areas**. If the sign-in screen returns, open
+**Sign-in diagnostics** again and use **Copy report** to share the updated report with your
+organizer or server operator. The app keeps only the latest attempt in memory. The report
+contains no account details, tokens, server address, or raw errors, and is not uploaded automatically.
 
 - **Configure Google sign-in / Check Google Play Services / Sign in with Google:** the app has not
   contacted Pathmark. Check the build's Google Web client ID, the installed APK's package and signing
@@ -55,6 +57,9 @@ no account details, tokens, server address, or raw errors, and is not uploaded a
   and response, not just whether the homepage opens.
 - **Save the account on this device / Mark the server verified on this device:** Pathmark accepted
   sign-in, but the phone could not finish saving it. Retry and share the report if it repeats.
+- **Keep the session active:** sign-in finished, but the app cleared the session afterward. A
+  report with `401 UNAUTHORIZED` points to a later server rejection. A Google token or account
+  code means the app could not restore the same Google sign-in for a later request.
 
 ## Participant workflow
 
