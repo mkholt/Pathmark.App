@@ -9,12 +9,17 @@ export function useAreas() {
   return useResource(
     useCallback(
       async (api: MobileApi, signal: AbortSignal) => {
-        if (offline && owner && origin) return (await participantStore(origin)).areas(owner);
+        if (offline && owner && origin)
+          return (await (await participantStore(origin)).areas(owner)).filter(
+            (area) => !!area.graph,
+          );
         try {
-          return await api.listMaps.query(undefined, { signal });
+          return (await api.listMaps.query(undefined, { signal })).filter((area) => !!area.graphId);
         } catch (error) {
           if (!owner || !origin || !canUseOfflineCache(error) || signal.aborted) throw error;
-          return (await participantStore(origin)).areas(owner);
+          return (await (await participantStore(origin)).areas(owner)).filter(
+            (area) => !!area.graph,
+          );
         }
       },
       [owner, offline, origin],

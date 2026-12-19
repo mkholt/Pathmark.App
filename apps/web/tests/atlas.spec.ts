@@ -120,17 +120,25 @@ test('capture synthetic web screens and verify the offline mobile/web atlas', as
   await expect(page.getByRole('button', { name: 'Continue with Google' })).toBeVisible();
   await capture('web-sign-in');
   mode = 'member';
-  await open('/app', 'Overview');
-  await expect(page.getByText('Your maps', { exact: true })).toBeVisible();
-  await capture('web-overview');
+  await open('/app', 'Maps');
   await open('/app/maps', 'Maps');
   await expect(page.getByRole('heading', { name: 'Community roads' })).toBeVisible();
   await capture('web-maps');
   for (const [button, title, name] of [
     ['Create a map', 'Create a map', 'web-create-map'],
+    ['Join a map', 'Join a map', 'web-join'],
+  ]) {
+    await page.getByRole('button', { name: button, exact: true }).click();
+    await expect(page.getByRole('dialog', { name: title })).toBeVisible();
+    await capture(name);
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  }
+  await page.getByRole('button', { name: 'Open Community roads', exact: true }).click();
+  await page.getByRole('button', { name: 'Manage map', exact: true }).click();
+  for (const [button, title, name] of [
     ['Edit details', 'Edit map details', 'web-edit-map'],
     ['Invite a walker', 'Invite a walker to Community roads', 'web-invite'],
-    ['Join a map', 'Join a map', 'web-join'],
   ]) {
     await page.getByRole('button', { name: button, exact: true }).click();
     await expect(page.getByRole('dialog', { name: title })).toBeVisible();
@@ -164,7 +172,7 @@ test('capture synthetic web screens and verify the offline mobile/web atlas', as
   await page.setViewportSize({ width: 390, height: 844 });
   await open('/app/maps', 'Maps');
   await page.getByRole('button', { name: 'Toggle navigation' }).click();
-  await expect(page.getByRole('link', { name: 'Overview', exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Maps', exact: true })).toBeVisible();
   await capture('web-narrow-nav');
   // Generate the file from public brand tokens, current route inventory and these synthetic captures.
   await import('../../../tools/design/build-screen-atlas.ts');

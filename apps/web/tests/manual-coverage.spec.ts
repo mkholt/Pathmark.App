@@ -15,11 +15,14 @@ test('walker selects roadway sections, saves shared coverage and removes only th
 }) => {
   const state = await setup(page);
   await page.goto('/app/maps');
+  await page.getByRole('button', { name: `Open ${walkerMap.name}`, exact: true }).click();
+  await page.getByRole('button', { name: 'Report coverage', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Add coverage' })).toHaveCount(1);
   await page.getByRole('button', { name: 'Add coverage' }).click();
   const dialog = page.getByRole('dialog', { name: `Manual coverage · ${walkerMap.name}` });
   const save = dialog.getByRole('button', { name: 'Save manual coverage' });
-  await expect(save).toBeDisabled();
+  const review = dialog.getByRole('button', { name: 'Review selection' });
+  await expect(review).toBeDisabled();
   await expect(
     dialog.getByText('Road names are not available for this map.', { exact: false }),
   ).toBeVisible();
@@ -27,8 +30,8 @@ test('walker selects roadway sections, saves shared coverage and removes only th
   const canvas = dialog.locator('.maplibregl-canvas');
   await expect(canvas).toBeVisible();
   await expect(async () => {
-    if (await save.isDisabled()) await canvas.click();
-    await expect(save).toBeEnabled({ timeout: 500 });
+    if (await review.isDisabled()) await canvas.click();
+    await expect(review).toBeEnabled({ timeout: 500 });
   }).toPass({ timeout: 12_000 });
   await dialog.getByText('Select from the section list').click();
   const first = dialog.getByRole('checkbox', { name: /^Section 1 / });
@@ -36,6 +39,8 @@ test('walker selects roadway sections, saves shared coverage and removes only th
   await expect(first).toBeChecked();
   await expect(second).toBeDisabled();
   expect(state.saves).toBe(0);
+  await review.click();
+  await expect(dialog.locator('.maplibregl-canvas')).toBeVisible();
   await save.click();
   await expect(dialog.getByText('Shared coverage updated.')).toBeVisible();
   await expect(first).toBeDisabled();
@@ -55,14 +60,18 @@ test('failed save keeps the selection and a version conflict requires a reload',
   const state = await setup(page);
   state.failure = 503;
   await page.goto('/app/maps');
+  await page.getByRole('button', { name: `Open ${walkerMap.name}`, exact: true }).click();
+  await page.getByRole('button', { name: 'Report coverage', exact: true }).click();
   await page.getByRole('button', { name: 'Add coverage' }).click();
   await page.getByText('Select from the section list').click();
   const first = page.getByRole('checkbox', { name: /^Section 1 / });
   await first.check();
   const save = page.getByRole('button', { name: 'Save manual coverage' });
+  const review = page.getByRole('button', { name: 'Review selection' });
+  await review.click();
   await save.click();
   await expect(page.getByRole('alert')).toContainText('The request failed.');
-  await expect(first).toBeChecked();
+  await expect(page.getByRole('heading', { name: 'Selected road stretches' })).toBeVisible();
   state.failure = 409;
   await save.click();
   expect(state.attempts[0]).toEqual(state.attempts[1]);
@@ -72,7 +81,7 @@ test('failed save keeps the selection and a version conflict requires a reload',
   await expect(save).toBeDisabled();
   await page.getByRole('button', { name: 'Try again' }).click();
   await expect(first).not.toBeChecked();
-  await expect(save).toBeDisabled();
+  await expect(review).toBeDisabled();
 });
 
 test('walker searches by road name and saves only the selected matching sections', async ({
@@ -80,10 +89,13 @@ test('walker searches by road name and saves only the selected matching sections
 }) => {
   const state = await setup(page, { named: true });
   await page.goto('/app/maps');
+  await page.getByRole('button', { name: `Open ${walkerMap.name}`, exact: true }).click();
+  await page.getByRole('button', { name: 'Report coverage', exact: true }).click();
   await page.getByRole('button', { name: 'Add coverage' }).click();
   const dialog = page.getByRole('dialog', { name: `Manual coverage · ${walkerMap.name}` });
   const search = dialog.getByRole('searchbox', { name: 'Search by road name' });
   const save = dialog.getByRole('button', { name: 'Save manual coverage' });
+  const review = dialog.getByRole('button', { name: 'Review selection' });
   await search.fill('road');
   await expect(dialog.getByText('4 matching sections.')).toBeVisible();
   await expect(dialog.getByRole('button', { name: /Select all/ })).toHaveCount(0);
@@ -93,7 +105,7 @@ test('walker searches by road name and saves only the selected matching sections
   const first = dialog.getByRole('checkbox', { name: /Section 1 · Side Road/ });
   const covered = dialog.getByRole('checkbox', { name: /Section 2 · Side Road.*Covered/ });
   await expect(covered).toBeDisabled();
-  await expect(save).toBeDisabled();
+  await expect(review).toBeDisabled();
   await dialog.getByRole('button', { name: 'Select all 2 uncovered sections' }).click();
   const other = dialog.getByRole('checkbox', { name: /Section 4 · Side Road/ });
   await expect(first).toBeChecked();
@@ -106,6 +118,8 @@ test('walker searches by road name and saves only the selected matching sections
   await search.fill('side');
   await expect(first).toBeChecked();
   expect(state.saves).toBe(0);
+  await review.click();
+  await expect(dialog.locator('.maplibregl-canvas')).toBeVisible();
   await save.click();
   await expect(dialog.getByText('Shared coverage updated.')).toBeVisible();
   await expect(first).toBeDisabled();

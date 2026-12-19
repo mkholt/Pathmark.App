@@ -204,6 +204,8 @@ test('creator draws/imports a boundary, reviews roadways only and publishes its 
   ];
   await workspace(page, undefined, [ring, hole]);
   await page.goto('/app/maps');
+  await page.getByRole('button', { name: `Open ${map.name}`, exact: true }).click();
+  await page.getByRole('button', { name: 'Manage map', exact: true }).click();
   await page.getByRole('button', { name: 'Set up area', exact: true }).click();
   const editor = page.getByLabel('Area boundary editor');
   await expect(editor).toBeVisible();
@@ -219,13 +221,18 @@ test('creator draws/imports a boundary, reviews roadways only and publishes its 
   await expect(page.getByText('Review required roadways', { exact: true })).toBeVisible();
   await expect(page.getByText('OpenStreetMap data as of 2026-11-29 (UTC)')).toBeVisible();
   await expect(page.getByRole('checkbox', { name: /Synthetic context path/ })).toHaveCount(0);
+  await expect(page.getByLabel('Roadway preview map')).toBeVisible();
+  await page.getByRole('button', { name: 'Review and save', exact: true }).click();
+  const preview = await page.getByLabel('Roadway preview map').boundingBox();
+  const reviewPane = await page.getByText('Selected road stretches', { exact: true }).boundingBox();
+  expect(reviewPane!.x).toBeGreaterThan(preview!.x + preview!.width);
   await expect(page.getByRole('button', { name: 'Convert and save geometry' })).toBeDisabled();
   await page
     .getByRole('checkbox', { name: 'I reviewed the boundary, roadway selection and access.' })
     .check();
   await page.getByRole('button', { name: 'Convert and save geometry' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect(page.getByText('Reviewed roadway geometry')).toBeVisible();
+  await expect(page.getByText('REVIEWED MAP', { exact: true })).toBeVisible();
   // The style is usable before its sprite loads, even if the sprite request fails.
   await page.route('https://tiles.openfreemap.org/test-sprite*', (route) => route.abort());
   await page.route(OPENFREEMAP_STYLE, (route) =>
@@ -307,6 +314,8 @@ test('roadway review groups, filters, highlights and removes an individual stret
     ],
   );
   await page.goto('/app/maps');
+  await page.getByRole('button', { name: `Open ${map.name}`, exact: true }).click();
+  await page.getByRole('button', { name: 'Manage map', exact: true }).click();
   await page.getByRole('button', { name: 'Set up area', exact: true }).click();
   await page.getByText('Import options', { exact: true }).click();
   await page
@@ -334,11 +343,9 @@ test('roadway review groups, filters, highlights and removes an individual stret
   await filter.fill('Synthetic');
   const all = roads.getByRole('checkbox', { name: 'Include all stretches for Synthetic roadway' });
   const reviewed = page.getByRole('checkbox', { name: /I reviewed the boundary/ });
-  await reviewed.check();
   await expect(all).toBeChecked();
   await all.click();
   await expect(group).toContainText('0 of 2 included');
-  await expect(reviewed).not.toBeChecked();
   await expect(stretches).toBeHidden();
   await all.click();
   await expect(group).toContainText('2 of 2 included');
@@ -347,14 +354,12 @@ test('roadway review groups, filters, highlights and removes an individual stret
   await expect(stretches.getByRole('listitem')).toHaveCount(2);
   const first = page.getByRole('checkbox', { name: 'Include Synthetic roadway · Stretch 1' });
   const second = page.getByRole('checkbox', { name: 'Include Synthetic roadway · Stretch 2' });
-  await reviewed.check();
   const show = page.getByRole('button', { name: 'Show Synthetic roadway · Stretch 2 on map' });
   await show.press('Enter');
   await expect(show).toHaveAttribute('aria-current', 'true');
   await expect(page.getByText('Synthetic roadway · Stretch 2 · Included')).toBeVisible();
-  await expect(reviewed).toBeChecked();
 
-  const canvas = page.getByLabel('Area boundary editor').locator('canvas');
+  const canvas = page.getByLabel('Roadway preview map').locator('canvas');
   await canvas.click({ position: { x: 80, y: 80 } });
   await expect(page.getByText('No stretch highlighted.')).toBeVisible();
   // The camera was fitted to the clipped span, so its midpoint is at the canvas centre.
@@ -367,11 +372,11 @@ test('roadway review groups, filters, highlights and removes an individual stret
   await expect(all).toHaveJSProperty('indeterminate', true);
   await expect(group).toContainText('1 of 2 included');
   await expect(first).toBeChecked();
-  await expect(reviewed).not.toBeChecked();
   await expect(page.getByText('Synthetic roadway · Stretch 2 · Removed')).toBeVisible();
   await page.getByRole('button', { name: 'Restore to required roads' }).click();
   await expect(second).toBeChecked();
   await page.getByRole('button', { name: 'Remove from required roads' }).click();
+  await page.getByRole('button', { name: 'Review and save', exact: true }).click();
   await reviewed.check();
   await page.getByRole('button', { name: 'Convert and save geometry' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -382,6 +387,8 @@ test('unavailable snapshot explains recovery and lets the creator retry the same
 }) => {
   await workspace(page, 503);
   await page.goto('/app/maps');
+  await page.getByRole('button', { name: `Open ${map.name}`, exact: true }).click();
+  await page.getByRole('button', { name: 'Manage map', exact: true }).click();
   await page.getByRole('button', { name: 'Set up area', exact: true }).click();
   const json = JSON.stringify({ type: 'Polygon', coordinates: [ring] });
   await page.getByText('Import options', { exact: true }).click();
@@ -404,6 +411,8 @@ test('snapshot coverage error preserves the boundary and does not start review',
 }) => {
   await workspace(page, 422);
   await page.goto('/app/maps');
+  await page.getByRole('button', { name: `Open ${map.name}`, exact: true }).click();
+  await page.getByRole('button', { name: 'Manage map', exact: true }).click();
   await page.getByRole('button', { name: 'Set up area', exact: true }).click();
   const json = JSON.stringify({ type: 'Polygon', coordinates: [ring] });
   await page.getByText('Import options', { exact: true }).click();
@@ -443,6 +452,8 @@ test('More than eight GeoJSON exclusions survive reopening and editing resets ro
   ];
   await workspace(page, undefined, rings);
   await page.goto('/app/maps');
+  await page.getByRole('button', { name: `Open ${map.name}`, exact: true }).click();
+  await page.getByRole('button', { name: 'Manage map', exact: true }).click();
   const setup = page.getByRole('button', { name: 'Set up area', exact: true });
   await setup.click();
   await page.getByText('Import options', { exact: true }).click();
@@ -457,10 +468,10 @@ test('More than eight GeoJSON exclusions survive reopening and editing resets ro
   await apply.click();
   await load.click();
   const review = page.getByRole('checkbox', { name: /I reviewed the boundary/ });
-  await expect(review).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Review and save', exact: true })).toBeVisible();
   await page.keyboard.press('Escape');
   await setup.click();
-  await review.check();
+  await page.getByRole('button', { name: 'Edit boundary', exact: true }).click();
   const outline = page.getByRole('combobox', { name: 'Boundary outline' });
   const exclusion = outline.getByRole('option', { name: 'Exclusion 9', exact: true });
   await expect(exclusion).toBeAttached();
@@ -479,6 +490,8 @@ test('More than eight GeoJSON exclusions survive reopening and editing resets ro
 test('draw an interior exclusion on the map after drawing the outer boundary', async ({ page }) => {
   await workspace(page);
   await page.goto('/app/maps');
+  await page.getByRole('button', { name: `Open ${map.name}`, exact: true }).click();
+  await page.getByRole('button', { name: 'Manage map', exact: true }).click();
   await page.getByRole('button', { name: 'Set up area', exact: true }).click();
   const canvas = page.getByLabel('Area boundary editor').locator('canvas');
   await expect(canvas).toBeVisible();
@@ -512,6 +525,8 @@ test('bounded editor draws a rectangle and moves, inserts and removes its existi
 }) => {
   await workspace(page, undefined, null);
   await page.goto('/app/maps');
+  await page.getByRole('button', { name: `Open ${map.name}`, exact: true }).click();
+  await page.getByRole('button', { name: 'Manage map', exact: true }).click();
   await page.getByRole('button', { name: 'Set up area', exact: true }).click();
   const editor = page.getByLabel('Area boundary editor');
   const canvas = editor.locator('canvas');
@@ -572,6 +587,8 @@ test('pasted boundaries outside the snapshot cannot replace the editor geometry'
 }) => {
   await workspace(page);
   await page.goto('/app/maps');
+  await page.getByRole('button', { name: `Open ${map.name}`, exact: true }).click();
+  await page.getByRole('button', { name: 'Manage map', exact: true }).click();
   await page.getByRole('button', { name: 'Set up area', exact: true }).click();
   await expect(page.getByLabel('Area boundary editor')).toBeVisible();
   await page.getByText('Import options', { exact: true }).click();
@@ -603,6 +620,8 @@ test('area editor prioritizes the map and keeps optional controls collapsed on a
   await page.setViewportSize({ width: 390, height: 844 });
   await workspace(page);
   await page.goto('/app/maps');
+  await page.getByRole('button', { name: `Open ${map.name}`, exact: true }).click();
+  await page.getByRole('button', { name: 'Manage map', exact: true }).click();
   const setup = page.getByRole('button', { name: 'Set up area', exact: true });
   await setup.click();
   const dialog = page.getByRole('dialog', { name: 'Set up roadway area' });

@@ -63,12 +63,12 @@ contains no account details, tokens, server address, or raw errors, and is not u
 
 ## Participant workflow
 
-- Sign in with Google, create/review a supported small-area map, or review and redeem an invitation.
+- Sign in with Google and review and redeem an invitation. Create and review maps in the web workspace; drafts are not listed on Android.
   Creator and Walker capabilities remain independent per map; the account is only admin/non-admin.
 - Open an area online to cache graph/access/shared coverage. Offline labels retain fetch age; reconnect
   to revalidate. Server-denied access is never disguised as offline access.
 - Explicitly Start from the visible Android app with precise location/device location enabled. Matching
-  uses the selected reviewed graph and is independent of OpenFreeMap imagery/network availability.
+  uses the selected reviewed graph and is independent of OpenFreeMap imagery/network availability. On the active walk, the map zooms to the first usable location and follows fresh fixes. Touching the map (including panning, zooming, or selecting a roadway) pauses camera follow without pausing the walk or the marker. Use the recenter icon to follow again. Opening or closing the map key does not change camera follow. The status shows an estimated road name only when nearby reviewed geometry is unambiguous. This display does not mark coverage.
 - A walk uses the area’s saved shared coverage at Start. The app warns if all required roadway
   sections were already marked or, for a partly marked area, when matching confirms an overlap.
   **Dismiss warning** hides it for that walk without stopping collection. **Phone alert for shared

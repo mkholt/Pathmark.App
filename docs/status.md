@@ -2,6 +2,16 @@
 
 This register separates implemented software from deployment and field acceptance. Passing automated checks does not validate live sign-in, device behavior, road-matching accuracy, or release operations.
 
+## Layout update
+
+- [Layout plan and reference mock](design/layout-plan.md): web opens on Maps, with map detail,
+  reporting, and management separated. Setup and coverage review keep road stretches beside the
+  map on desktop and stack them on narrow screens.
+- Android shows only areas with reviewed maps; map creation, editing, and drafts stay on the web.
+  Active walk follows the walker until map interaction; the recenter icon resumes follow. It uses a local-only position marker and a display-only road estimate, neither of which
+  changes matching or sharing. Stop remains in the common shell and does not require a connection.
+  Verify camera centering, GPS road-name accuracy, map gestures, and safe-area Stop on a signed APK.
+
 ## Current implementation
 
 - Compiled server: site origin, operator name, public contact and OSM region are host settings, not
@@ -46,7 +56,7 @@ This register separates implemented software from deployment and field acceptanc
   remains to be verified under COL-01.
 - The Android Debugging menu lets signed-in administrators opt into raw recording for their own consenting adult test walks. The ordinary area screen does not offer capture. Sealed recordings can be exported or deleted.
 - Backend/web: Node 24/Fastify/tRPC/Zod, Google verification/GIS login-CSRF, admin-granted closed-beta sign-in, map-scoped access and one unified web build. The compiled server and systemd installer support Node 24 and 26; workspace builds still use Node 24.
-- Area setup on web and mobile supports exclusions inside the outer boundary. Validation limits total vertices,
+- Area setup on web supports exclusions inside the outer boundary. Validation limits total vertices,
   not the number of exclusions. Excluded roadway spans may remain matching context, not coverage targets. Web
   GeoJSON import also accepts inner rings. Earlier map versions are unchanged; use the updated app to open a new
   map with exclusions. The web editor shows drawing modes and the active outline above the map,

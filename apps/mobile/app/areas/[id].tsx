@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react';
-import { Alert, Pressable, Switch, Text, View } from 'react-native';
+import { Alert, Pressable, Switch, Text, View, useWindowDimensions } from 'react-native';
 import { Stack, useLocalSearchParams, useFocusEffect, router } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSession } from '@/api/session';
 import { useArea } from '@/hooks/use-area';
 import { useTrackingStatus } from '@/hooks/use-tracking-status';
@@ -21,8 +22,11 @@ function AreaDetail() {
   const { id, debug } = useLocalSearchParams<{ id: string; debug?: string }>();
   const { session, origin } = useSession();
   const result = useArea(id);
+  const window = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const { status, error } = useTrackingStatus();
   const [touching, setTouching] = useState(false);
+  const [preferences, setPreferences] = useState(false);
   const [starting, setStarting] = useState(false);
   const [gpsConsentScope, setGpsConsentScope] = useState<string>();
   const [phoneAlertDefault, setPhoneAlertDefault] = useState<boolean | null>();
@@ -31,7 +35,7 @@ function AreaDetail() {
   const [alertSettingError, setAlertSettingError] = useState('');
   const [startError, setStartError] = useState('');
   const mutation = useMutation();
-  const area = result.data?.area;
+  const area = !result.error && result.data?.area.graph ? result.data.area : undefined;
   const active =
     status?.providerActive || ['starting', 'tracking', 'stopping'].includes(status?.phase ?? '');
   const canStart = !!session && !!(area?.isWalker || session.isAdmin);
@@ -118,149 +122,156 @@ function AreaDetail() {
       setStarting(false);
     }
   }
+  const mapReady = area && areaCompatible(area, result.data?.packet ?? null);
   return (
-    <Screen scrollEnabled={!touching}>
-      <Stack.Screen options={{ title: area?.name ?? 'Area' }} />
-      {result.loading && <Loading />}
-      <Notice error>{result.error || mutation.error || startError || error}</Notice>
-      {area && (
-        <>
-          {result.data?.offline && (
-            <Notice>
-              Offline · Saved area. Access and shared coverage last checked{' '}
-              {new Date(area.fetchedAt).toLocaleString()}.
-            </Notice>
-          )}
-          {!!area.description && (
-            <Text selectable style={styles.text}>
-              {area.description}
-            </Text>
-          )}
-          {area.graph && areaCompatible(area, result.data?.packet ?? null) ? (
-            <>
-              <RoadwayMap
-                packet={result.data?.packet ?? null}
-                sharedIds={area.sharedChunkIds}
-                onInteractionChange={setTouching}
-              />
-              <Text selectable style={styles.detail}>
-                {area.graph.name} · {area.graph.requiredChunkCount} required sections. Not delivery
-                completion.
-              </Text>
-              {canStart && !active && (
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.space.md }}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.text}>Phone alert for shared coverage</Text>
-                    <Text style={styles.detail}>
-                      {phoneAlertDefault === undefined
-                        ? 'Reading alert setting…'
-                        : phoneAlertDefault === null
-                          ? 'Off for this walk unless you turn it on.'
-                          : !phoneAlertDefault
-                            ? 'Off for all walks on this device.'
-                            : mutedForWalk
-                              ? 'Off for this walk only.'
-                              : 'On unless you turn it off. In-app warnings always appear.'}
-                    </Text>
-                  </View>
-                  <Switch
-                    accessibilityLabel="Phone alert for shared coverage"
-                    accessibilityHint="Turning this off does not hide the in-app warning."
-                    disabled={starting || savingAlertSetting || phoneAlertDefault === undefined}
-                    style={{ minHeight: tokens.target.native }}
-                    value={!!phoneAlertDefault && !mutedForWalk}
-                    onValueChange={changePhoneAlert}
+    <View style={{ flex: 1 }}>
+      <Screen scrollEnabled={!touching}>
+        <Stack.Screen options={{ title: area?.name ?? 'Area' }} />
+        {result.loading && <Loading />}
+        <Notice error>{result.error || mutation.error || startError || error}</Notice>
+        {result.data && !area && <Notice>This area is unavailable.</Notice>}
+        {area && (
+          <>
+            {result.data?.offline && (
+              <Notice>
+                Offline · Saved area. Access and shared coverage last checked{' '}
+                {new Date(area.fetchedAt).toLocaleString()}.
+              </Notice>
+            )}
+            {area.graph && mapReady ? (
+              <>
+                <RoadwayMap
+                  packet={result.data?.packet ?? null}
+                  sharedIds={area.sharedChunkIds}
+                  onInteractionChange={setTouching}
+                  height={Math.max(220, Math.min(560, window.height * 0.55))}
+                />
+                <Text selectable style={styles.detail}>
+                  {area.graph.name} · {area.graph.requiredChunkCount} required sections. Not
+                  delivery completion.
+                </Text>
+                {canStart && !active && (
+                  <Action
+                    secondary
+                    title={preferences ? 'Hide walk preferences' : 'Walk preferences'}
+                    onPress={() => setPreferences(!preferences)}
                   />
-                </View>
-              )}
-              {gpsDebug && canStart && !active && (
-                <View style={styles.card}>
-                  <Text selectable style={styles.detail}>
-                    For your own consenting adult test walk only. This saves raw GPS on this device.
-                    Do not enable it for a child or anyone else. Nothing is uploaded automatically.
-                  </Text>
-                  <Pressable
-                    accessibilityRole="checkbox"
-                    accessibilityLabel="Test recording for this walk"
-                    accessibilityState={{ checked: recordGps, disabled: starting }}
-                    disabled={starting}
-                    onPress={() => setGpsConsentScope(recordGps ? undefined : consentScope)}
-                    style={{
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      minHeight: tokens.target.native,
-                      gap: tokens.space.sm,
-                    }}
+                )}
+                {canStart && !active && preferences && (
+                  <View
+                    style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.space.md }}
                   >
-                    <Text importantForAccessibility="no" style={styles.text}>
-                      {recordGps ? '☑' : '☐'}
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.text}>Phone alert for shared coverage</Text>
+                      <Text style={styles.detail}>
+                        {phoneAlertDefault === undefined
+                          ? 'Reading alert setting…'
+                          : phoneAlertDefault === null
+                            ? 'Off for this walk unless you turn it on.'
+                            : !phoneAlertDefault
+                              ? 'Off for all walks on this device.'
+                              : mutedForWalk
+                                ? 'Off for this walk only.'
+                                : 'On unless you turn it off. In-app warnings always appear.'}
+                      </Text>
+                    </View>
+                    <Switch
+                      accessibilityLabel="Phone alert for shared coverage"
+                      accessibilityHint="Turning this off does not hide the in-app warning."
+                      disabled={starting || savingAlertSetting || phoneAlertDefault === undefined}
+                      style={{ minHeight: tokens.target.native }}
+                      value={!!phoneAlertDefault && !mutedForWalk}
+                      onValueChange={changePhoneAlert}
+                    />
+                  </View>
+                )}
+                {gpsDebug && canStart && !active && (
+                  <View style={styles.card}>
+                    <Text selectable style={styles.detail}>
+                      For your own consenting adult test walk only. This saves raw GPS on this
+                      device. Do not enable it for a child or anyone else. Nothing is uploaded
+                      automatically.
                     </Text>
-                    <Text style={styles.text}>Test recording for this walk</Text>
-                  </Pressable>
-                </View>
-              )}
-              <Notice error>{alertSettingError}</Notice>
+                    <Pressable
+                      accessibilityRole="checkbox"
+                      accessibilityLabel="Test recording for this walk"
+                      accessibilityState={{ checked: recordGps, disabled: starting }}
+                      disabled={starting}
+                      onPress={() => setGpsConsentScope(recordGps ? undefined : consentScope)}
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        minHeight: tokens.target.native,
+                        gap: tokens.space.sm,
+                      }}
+                    >
+                      <Text importantForAccessibility="no" style={styles.text}>
+                        {recordGps ? '☑' : '☐'}
+                      </Text>
+                      <Text style={styles.text}>Test recording for this walk</Text>
+                    </Pressable>
+                  </View>
+                )}
+                <Notice error>{alertSettingError}</Notice>
+              </>
+            ) : (
+              <View style={styles.card}>
+                <Text style={styles.heading}>Map is not downloaded</Text>
+                <Notice>Open this area online to download its reviewed map before starting.</Notice>
+              </View>
+            )}
+            {!canStart && area.isCreator && (
               <Action
-                title={starting ? 'Starting…' : gpsDebug ? 'Start test walk' : 'Start walk'}
-                disabled={
-                  starting ||
-                  savingAlertSetting ||
-                  !!active ||
-                  !status ||
-                  !!error ||
-                  !canStart ||
-                  (gpsDebug && !recordGps)
-                }
+                secondary
+                title="Join this area as walker"
+                disabled={mutation.busy || result.data?.offline}
                 onPress={() => {
-                  void start();
+                  void mutation.run(async (api) => {
+                    const invite = await api.createInvite.mutate({ id: area.id });
+                    await api.joinMap.mutate({ token: invite.token });
+                    result.reload();
+                  });
                 }}
               />
-              {!!active && (
-                <Action secondary title="Open active walk" onPress={() => router.push('/walk')} />
-              )}
-            </>
-          ) : (
-            <View style={styles.card}>
-              <Text style={styles.heading}>
-                {area.graph ? 'Map is not downloaded' : 'No roadway map assigned'}
-              </Text>
-              <Notice>
-                {area.graph
-                  ? 'Open this area online to download its verified graph and policy before starting.'
-                  : 'Set up a boundary, load OSM roads and review the required roadways.'}
-              </Notice>
-            </View>
-          )}
-          {!area.isWalker && area.isCreator && (
-            <Action
-              secondary
-              title="Join this area as walker"
-              disabled={mutation.busy || result.data?.offline}
-              onPress={() => {
-                void mutation.run(async (api) => {
-                  const invite = await api.createInvite.mutate({ id: area.id });
-                  await api.joinMap.mutate({ token: invite.token });
-                  result.reload();
-                });
-              }}
-            />
-          )}
-          {(area.isCreator || session?.isAdmin) && (
-            <Action
-              secondary
-              title="Set up roadway area"
-              onPress={() => router.push({ pathname: '/setup-area', params: { id: area.id } })}
-            />
-          )}
-          <Action secondary title="Saved walks" onPress={() => router.push('/walks')} />
-        </>
+            )}
+          </>
+        )}
+        <Action
+          secondary
+          title={area && !result.data?.packet ? 'Download map' : 'Refresh area'}
+          disabled={result.loading || starting}
+          onPress={result.reload}
+        />
+      </Screen>
+      {mapReady && canStart && !active && (
+        <View
+          style={{
+            padding: tokens.space.md,
+            paddingLeft: tokens.space.md + insets.left,
+            paddingRight: tokens.space.md + insets.right,
+            paddingBottom: tokens.space.md + insets.bottom,
+            backgroundColor: tokens.color.surface,
+            borderTopWidth: 1,
+            borderColor: tokens.color.border,
+          }}
+        >
+          <Action
+            title={starting ? 'Starting…' : gpsDebug ? 'Start test walk' : 'Start walk'}
+            disabled={
+              starting ||
+              savingAlertSetting ||
+              !!active ||
+              !status ||
+              !!error ||
+              !canStart ||
+              (gpsDebug && !recordGps)
+            }
+            onPress={() => {
+              void start();
+            }}
+          />
+        </View>
       )}
-      <Action
-        secondary
-        title="Refresh area"
-        disabled={result.loading || starting}
-        onPress={result.reload}
-      />
-    </Screen>
+    </View>
   );
 }

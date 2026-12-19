@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { ScrollView, Text, View, useWindowDimensions } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
 import { Stack, router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useTrackingStatus } from '@/hooks/use-tracking-status';
+import { useWalkDisplay } from '@/components/collection-safety';
 import { useLocalWalks } from '@/hooks/use-local-walks';
 import { useArea } from '@/hooks/use-area';
 import { RoadwayMap } from '@/components/roadway-map';
@@ -11,16 +11,40 @@ import { SavedWalks } from '@/components/saved-walks';
 import { tracking } from '@/tracking';
 import { styles, tokens } from '@/theme';
 export default function WalkRoute() {
-  const { status, progress, error, mapPacket } = useTrackingStatus();
+  const { status, progress, error, mapPacket, position } = useWalkDisplay();
   const local = useLocalWalks();
   const walk = local.walks.find((walk) => walk.localId === status?.sessionId);
   const area = useArea(walk?.mapId ?? '00000000-0000-0000-0000-000000000000');
   const [touching, setTouching] = useState(false);
   const [retrying, setRetrying] = useState(false);
   const insets = useSafeAreaInsets();
-  const window = useWindowDimensions();
   const active =
     status?.providerActive || ['starting', 'tracking', 'stopping'].includes(status?.phase ?? '');
+  if (active)
+    return (
+      <ScrollView
+        style={{ flex: 1 }}
+        contentInsetAdjustmentBehavior="automatic"
+        scrollEnabled={!touching}
+        disableScrollViewPanResponder={touching}
+        contentContainerStyle={{ flexGrow: 1 }}
+      >
+        <Stack.Screen options={{ title: walk?.name ?? 'Active walk' }} />
+        <RoadwayMap
+          fill
+          followLocation
+          packet={walk ? mapPacket : null}
+          progress={walk ? progress : null}
+          position={walk ? position : undefined}
+          sharedIds={
+            area.data?.area.graph?.graphFingerprint === mapPacket?.descriptor.graphFingerprint
+              ? (area.data?.area.sharedChunkIds ?? [])
+              : []
+          }
+          onInteractionChange={setTouching}
+        />
+      </ScrollView>
+    );
   return (
     <ScrollView
       scrollEnabled={!touching}
@@ -31,18 +55,7 @@ export default function WalkRoute() {
         gap: tokens.space.md,
       }}
     >
-      <Stack.Screen options={{ title: walk?.name ?? 'Local walk' }} />
-      <RoadwayMap
-        packet={walk ? mapPacket : null}
-        progress={walk ? progress : null}
-        sharedIds={
-          area.data?.area.graph?.graphFingerprint === mapPacket?.descriptor.graphFingerprint
-            ? (area.data?.area.sharedChunkIds ?? [])
-            : []
-        }
-        onInteractionChange={setTouching}
-        height={Math.max(240, window.height * 0.5)}
-      />
+      <Stack.Screen options={{ title: 'Walk summary' }} />
       <View style={styles.page}>
         {!active && (
           <Text selectable style={[styles.heading, { fontVariant: ['tabular-nums'] }]}>
@@ -54,8 +67,6 @@ export default function WalkRoute() {
         <Notice error>{error || local.error}</Notice>
         {error ? (
           <Notice>Collection state could not be verified. Use Stop or recovery controls.</Notice>
-        ) : active ? (
-          <Notice>Collecting · Confirmed locally, not shared</Notice>
         ) : (
           <Notice>
             {status?.phase === 'interrupted'
@@ -91,7 +102,7 @@ export default function WalkRoute() {
         {walk && progress?.tailState === 'abstained' && (
           <Notice>Final analysis abstained; confirmed sections were retained.</Notice>
         )}
-        {!active && <SavedWalks />}
+        {walk && <SavedWalks only={walk.localId} />}
         {walk?.state === 'shared' && (
           <Notice>Shared coverage updated · Server receipt saved</Notice>
         )}

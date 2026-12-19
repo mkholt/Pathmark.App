@@ -6,7 +6,12 @@ import type { LocalAreaWalk } from '@/participant-store';
 export function useLocalWalks() {
   const { session, origin } = useSession();
   const owner = session?.id;
-  const [state, setState] = useState<{ owner: string; walks: LocalAreaWalk[]; error: string }>();
+  const [state, setState] = useState<{
+    owner: string;
+    origin: string;
+    walks: LocalAreaWalk[];
+    error: string;
+  }>();
   const [revision, setRevision] = useState(0);
   useFocusEffect(
     useCallback(() => {
@@ -16,11 +21,12 @@ export function useLocalWalks() {
       const refresh = async () => {
         try {
           const walks = await (await participantStore(origin)).walks(owner);
-          if (active) setState({ owner, walks, error: '' });
+          if (active) setState({ owner, origin, walks, error: '' });
         } catch {
           if (active)
             setState({
               owner,
+              origin,
               walks: [],
               error: 'Local walk records could not be read. Retry before starting another walk.',
             });
@@ -37,8 +43,8 @@ export function useLocalWalks() {
     }, [owner, revision, origin]),
   );
   return {
-    walks: state && state.owner === owner ? state.walks : [],
-    error: state && state.owner === owner ? state.error : '',
+    walks: state && state.owner === owner && state.origin === origin ? state.walks : [],
+    error: state && state.owner === owner && state.origin === origin ? state.error : '',
     reload: () => setRevision((n) => n + 1),
   };
 }

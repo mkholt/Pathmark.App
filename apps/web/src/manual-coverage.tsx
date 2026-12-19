@@ -45,6 +45,7 @@ function CoverageEditor({
 }) {
   const api = useApi();
   const action = useAction();
+  const [review, setReview] = useState(false);
   const [selected, setSelected] = useState<ReadonlySet<number>>(new Set());
   const [entryId, setEntryId] = useState<string>();
   const [removing, setRemoving] = useState<string>();
@@ -84,6 +85,7 @@ function CoverageEditor({
   const clearSelection = () => {
     setEntryId(undefined);
     setSelected(new Set());
+    setReview(false);
   };
   const toggle = (id: number) => {
     if (locked) return;
@@ -138,139 +140,174 @@ function CoverageEditor({
         Select the roadway sections you walked. Saving adds them to shared coverage without creating
         a GPS walk.
       </Text>
-      {hasNames ? (
-        <TextInput
-          type="search"
-          label="Search by road name"
-          size="md"
-          leftSection={<Search size={16} aria-hidden="true" />}
-          value={filter}
-          onChange={(event) => {
-            setFilter(event.currentTarget.value);
-            setPage(1);
-          }}
-        />
-      ) : (
-        <Text size="sm" c="dimmed">
-          Road names are not available for this map. Use the map or the section list.
-        </Text>
-      )}
-      {!query && (
-        <Button
-          h={44}
-          variant="default"
-          aria-expanded={browsing}
-          aria-controls={listId}
-          onClick={() => setBrowsing(!browsing)}
-        >
-          Select from the section list
-        </Button>
-      )}
-      <div id={listId} hidden={!query && !browsing}>
-        {query && (
-          <Text size="sm" role="status" mb={visible.length ? 'xs' : undefined}>
-            {visible.length
-              ? `${visible.length} matching ${visible.length === 1 ? 'section' : 'sections'}.`
-              : 'No road names match your search.'}
-          </Text>
-        )}
-        <Stack gap="xs">
-          {remainingOnRoad.length > 1 && (
-            <Button
-              variant="default"
-              h={44}
-              disabled={locked || remainingOnRoad.every((id) => selected.has(id))}
-              onClick={() => {
-                action.clearError();
-                setStatus('');
-                setEntryId(undefined);
-                setSelected(new Set([...available, ...remainingOnRoad]));
-              }}
-            >
-              Select all {remainingOnRoad.length} uncovered sections
-            </Button>
-          )}
-          {visible
-            .slice((currentPage - 1) * pageSize, currentPage * pageSize)
-            .map(({ properties: { chunkId, lengthM, roadName } }) => (
-              <Group key={chunkId} justify="space-between" gap="xs">
-                <Checkbox
-                  label={`Section ${chunkId} · ${roadName ? `${roadName} · ` : ''}${Math.max(1, Math.round(lengthM))} m${covered.has(chunkId) ? ' · Covered' : ''}`}
-                  checked={available.includes(chunkId)}
-                  disabled={locked || covered.has(chunkId)}
-                  onChange={() => toggle(chunkId)}
-                />
-                <Button
-                  variant="subtle"
-                  h={44}
-                  aria-label={`Show section ${chunkId} on map`}
-                  onClick={() => {
-                    setFocused({ id: chunkId });
-                    mapPanel.current?.scrollIntoView({ block: 'nearest' });
+      <div className="area-roadway-review">
+        <Stack ref={mapPanel}>
+          <CoverageMap
+            bounds={data.bounds}
+            pieces={data.pieces}
+            selected={selected}
+            covered={covered}
+            pick={review ? undefined : toggle}
+            focused={focused}
+          />
+        </Stack>
+        <Stack gap="sm">
+          <Title order={3} size="h4">
+            {review ? 'Selected road stretches' : 'Road stretches'}
+          </Title>
+          {review ? (
+            <ul className="roadway-groups">
+              {pieces
+                .filter((piece) => available.includes(piece.properties.chunkId))
+                .map(({ properties }) => (
+                  <li key={properties.chunkId}>
+                    {properties.roadName || `Section ${properties.chunkId}`} ·{' '}
+                    {Math.round(properties.lengthM)} m
+                  </li>
+                ))}
+            </ul>
+          ) : (
+            <>
+              {hasNames ? (
+                <TextInput
+                  type="search"
+                  label="Search by road name"
+                  size="md"
+                  leftSection={<Search size={16} aria-hidden="true" />}
+                  value={filter}
+                  onChange={(event) => {
+                    setFilter(event.currentTarget.value);
+                    setPage(1);
                   }}
+                />
+              ) : (
+                <Text size="sm" c="dimmed">
+                  Road names are not available for this map. Use the map or the section list.
+                </Text>
+              )}
+              {!query && (
+                <Button
+                  h={44}
+                  variant="default"
+                  aria-expanded={browsing}
+                  aria-controls={listId}
+                  onClick={() => setBrowsing(!browsing)}
                 >
-                  Show on map
+                  Select from the section list
                 </Button>
-              </Group>
-            ))}
-          {visible.length > pageSize && (
-            <Pagination
-              total={Math.ceil(visible.length / pageSize)}
-              value={currentPage}
-              onChange={setPage}
+              )}
+              <div id={listId} hidden={!query && !browsing}>
+                {query && (
+                  <Text size="sm" role="status" mb={visible.length ? 'xs' : undefined}>
+                    {visible.length
+                      ? `${visible.length} matching ${visible.length === 1 ? 'section' : 'sections'}.`
+                      : 'No road names match your search.'}
+                  </Text>
+                )}
+                <Stack gap="xs">
+                  {remainingOnRoad.length > 1 && (
+                    <Button
+                      variant="default"
+                      h={44}
+                      disabled={locked || remainingOnRoad.every((id) => selected.has(id))}
+                      onClick={() => {
+                        action.clearError();
+                        setStatus('');
+                        setEntryId(undefined);
+                        setSelected(new Set([...available, ...remainingOnRoad]));
+                      }}
+                    >
+                      Select all {remainingOnRoad.length} uncovered sections
+                    </Button>
+                  )}
+                  {visible
+                    .slice((currentPage - 1) * pageSize, currentPage * pageSize)
+                    .map(({ properties: { chunkId, lengthM, roadName } }) => (
+                      <Group key={chunkId} justify="space-between" gap="xs">
+                        <Checkbox
+                          label={`Section ${chunkId} · ${roadName ? `${roadName} · ` : ''}${Math.max(1, Math.round(lengthM))} m${covered.has(chunkId) ? ' · Covered' : ''}`}
+                          checked={available.includes(chunkId)}
+                          disabled={locked || covered.has(chunkId)}
+                          onChange={() => toggle(chunkId)}
+                        />
+                        <Button
+                          variant="subtle"
+                          h={44}
+                          aria-label={`Show section ${chunkId} on map`}
+                          onClick={() => {
+                            setFocused({ id: chunkId });
+                            mapPanel.current?.scrollIntoView({ block: 'nearest' });
+                          }}
+                        >
+                          Show on map
+                        </Button>
+                      </Group>
+                    ))}
+                  {visible.length > pageSize && (
+                    <Pagination
+                      total={Math.ceil(visible.length / pageSize)}
+                      value={currentPage}
+                      onChange={setPage}
+                    />
+                  )}
+                </Stack>
+              </div>
+            </>
+          )}
+          <Failure message={action.error} />
+          {stale && (
+            <Failure
+              message="The map or entry changed. Reload the map and select the sections again."
+              retry={() => {
+                setStale(false);
+                clearSelection();
+                refresh();
+              }}
             />
           )}
+          <Text role="status" size="sm">
+            {status ||
+              `${available.length} ${available.length === 1 ? 'section' : 'sections'} selected.`}
+          </Text>
+          <Group>
+            <Button
+              h={44}
+              disabled={locked || !available.length}
+              loading={action.busy && !removing}
+              onClick={() => {
+                if (review) void action.run(save);
+                else setReview(true);
+              }}
+            >
+              {review ? 'Save manual coverage' : 'Review selection'}
+            </Button>
+            {review && (
+              <Button
+                h={44}
+                variant="default"
+                disabled={action.busy}
+                onClick={() => setReview(false)}
+              >
+                Back to selection
+              </Button>
+            )}
+            {!review && available.length > 0 && (
+              <Button
+                h={44}
+                variant="default"
+                disabled={locked}
+                onClick={() => {
+                  clearSelection();
+                  action.clearError();
+                  setStatus('');
+                }}
+              >
+                Clear selection
+              </Button>
+            )}
+          </Group>
         </Stack>
       </div>
-      <Failure message={action.error} />
-      {stale && (
-        <Failure
-          message="The map or entry changed. Reload the map and select the sections again."
-          retry={() => {
-            setStale(false);
-            clearSelection();
-            refresh();
-          }}
-        />
-      )}
-      <Text role="status" size="sm">
-        {status ||
-          `${available.length} ${available.length === 1 ? 'section' : 'sections'} selected.`}
-      </Text>
-      <Group>
-        <Button
-          h={44}
-          disabled={locked || !available.length}
-          loading={action.busy && !removing}
-          onClick={() => void action.run(save)}
-        >
-          Save manual coverage
-        </Button>
-        {available.length > 0 && (
-          <Button
-            h={44}
-            variant="default"
-            disabled={locked}
-            onClick={() => {
-              clearSelection();
-              action.clearError();
-              setStatus('');
-            }}
-          >
-            Clear selection
-          </Button>
-        )}
-      </Group>
-      <Stack ref={mapPanel}>
-        <CoverageMap
-          bounds={data.bounds}
-          pieces={data.pieces}
-          selected={selected}
-          covered={covered}
-          pick={toggle}
-          focused={focused}
-        />
-      </Stack>
       <Title order={3} size="h4">
         Manual entries
       </Title>

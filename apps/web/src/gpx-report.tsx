@@ -1,9 +1,10 @@
-import { Alert, Button, FileInput, Group, Modal, Stack, Text } from '@mantine/core';
+import { Alert, Button, FileInput, Group, Modal, Stack, Text, Title } from '@mantine/core';
 import { useEffect, useRef, useState } from 'react';
 import { useApi } from './api';
 import { apiErrorMessage, type MapView, type RouterOutputs } from './client';
 import { Failure } from './components';
 import { MAX_GPX_BYTES, parseGpx } from './gpx';
+import { CoverageMap } from './coverage-map';
 import type { MatchRequest, MatchResult } from './gpx-match.worker';
 
 function matchInBrowser(request: MatchRequest, signal: AbortSignal): Promise<MatchResult> {
@@ -44,6 +45,10 @@ export function GpxReport({ map, close }: { map: MapView; close: () => void }) {
   const api = useApi();
   const [file, setFile] = useState<File | null>(null);
   const [match, setMatch] = useState<MatchResult>();
+  const [preview, setPreview] = useState<{
+    overlay: RouterOutputs['getMapBundle']['overlay'];
+    shared: number[];
+  }>();
   const [receipt, setReceipt] = useState<RouterOutputs['submitCoverage']>();
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState<'matching' | 'sharing' | null>(null);
@@ -77,10 +82,15 @@ export function GpxReport({ map, close }: { map: MapView; close: () => void }) {
         return;
       }
       const packet = await api.getMapBundle.query({ id: map.id }, { signal });
+      const area = await api.getArea.query({ id: map.id }, { signal });
       const result = await matchInBrowser({ mapId: map.id, packet, segments }, signal);
       if (!signal.aborted) {
         setFile(null);
         setMatch(result);
+        setPreview({
+          overlay: packet.overlay,
+          shared: area.graph?.id === packet.descriptor.id ? area.sharedChunkIds : [],
+        });
       }
     } catch (cause) {
       if (!signal.aborted) setError(apiErrorMessage(cause));
@@ -122,6 +132,7 @@ export function GpxReport({ map, close }: { map: MapView; close: () => void }) {
       opened
       onClose={close}
       title="Report coverage from GPX"
+      size={match && !receipt ? 'min(80rem, 100%)' : 'md'}
       centered
       withCloseButton={busy !== 'sharing'}
       closeOnEscape={busy !== 'sharing'}
@@ -143,11 +154,44 @@ export function GpxReport({ map, close }: { map: MapView; close: () => void }) {
             </Alert>
           ) : match ? (
             match.payload.confirmedChunkIds.length ? (
-              <Text role="status">
-                Confirmed {length(match.lengthM)} across {match.payload.confirmedChunkIds.length}{' '}
-                roadway {match.payload.confirmedChunkIds.length === 1 ? 'section' : 'sections'} on
-                this map. GPX does not establish GPS accuracy or prove delivery.
-              </Text>
+              <div className="area-roadway-review">
+                {preview && (
+                  <Stack>
+                    <CoverageMap
+                      bounds={preview.overlay.bounds}
+                      pieces={preview.overlay.pieces}
+                      selected={new Set(match.payload.confirmedChunkIds)}
+                      covered={new Set(preview.shared)}
+                      focused={null}
+                    />
+                  </Stack>
+                )}
+                <Stack gap="sm">
+                  <Title order={3} size="h4">
+                    Matched road stretches
+                  </Title>
+                  <Text role="status">
+                    Confirmed {length(match.lengthM)} across{' '}
+                    {match.payload.confirmedChunkIds.length} roadway{' '}
+                    {match.payload.confirmedChunkIds.length === 1 ? 'section' : 'sections'} on this
+                    map. GPX does not establish GPS accuracy or prove delivery.
+                  </Text>
+                  {preview && (
+                    <ul className="roadway-groups">
+                      {preview.overlay.pieces.features
+                        .filter(({ properties }) =>
+                          match.payload.confirmedChunkIds.includes(properties.chunkId),
+                        )
+                        .map(({ properties }) => (
+                          <li key={properties.chunkId}>
+                            {properties.roadName || `Section ${properties.chunkId}`} ·{' '}
+                            {length(properties.lengthM)}
+                          </li>
+                        ))}
+                    </ul>
+                  )}
+                </Stack>
+              </div>
             ) : (
               <Text role="status">
                 No roadway coverage was confirmed on this map. Nothing was shared. Try a different
