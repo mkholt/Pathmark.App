@@ -42,6 +42,13 @@ export function createMobileApi(
   });
 }
 export type MobileApi = ReturnType<typeof createMobileApi>;
+
+export type ActiveSession = { session: Session; api: MobileApi; offline: boolean };
+export function activeSession(session: Session, api: MobileApi, offline = false): ActiveSession {
+  // The tRPC client is a callable proxy. Passing it directly to a React state setter
+  // invokes it as an updater instead of storing it. Always publish the entire session as data.
+  return { session, api, offline };
+}
 export function mobileError(error: unknown) {
   if (error instanceof TRPCClientError) {
     const status = (error as TRPCClientError<AppRouter>).data;

@@ -89,3 +89,41 @@ test('Copies only allowlisted Google error codes and distinguishes cancellation'
   cancelled.trace.cancel();
   assert.equal(cancelled.latest()?.at(-1)?.status, 'cancelled');
 });
+
+test('Records a session loss once, and only after the session was activated', () => {
+  const { trace, latest, tick } = attempt();
+  trace.start('pathmark-response', 200);
+  trace.sessionEnded('UNAUTHORIZED');
+  assert.equal(latest()?.at(-1)?.stage, 'pathmark-response');
+  trace.start('session-active');
+  trace.complete();
+  const signedIn = latest();
+  tick();
+  trace.sessionEnded('UNAUTHORIZED');
+  const signedOut = latest();
+  trace.sessionEnded('NO_ID_TOKEN');
+  assert.equal(latest(), signedOut);
+  assert.deepEqual(latest(), [
+    ...(signedIn ?? []),
+    {
+      stage: 'session-ended',
+      status: 'failed',
+      elapsedMs: 50,
+      code: 'UNAUTHORIZED',
+      httpStatus: 401,
+    },
+  ]);
+});
+
+test('A Google token or account failure after activation does not claim a server rejection', () => {
+  const { trace, latest } = attempt();
+  trace.start('session-active');
+  trace.complete();
+  trace.sessionEnded('ACCOUNT_MISMATCH');
+  assert.deepEqual(latest()?.at(-1), {
+    stage: 'session-ended',
+    status: 'failed',
+    elapsedMs: 0,
+    code: 'ACCOUNT_MISMATCH',
+  });
+});

@@ -19,9 +19,11 @@ import { useSession } from '@/api/session';
 export function Screen({
   children,
   scrollEnabled = true,
+  keepAboveBottomBar = false,
 }: {
   children: ReactNode;
   scrollEnabled?: boolean;
+  keepAboveBottomBar?: boolean;
 }) {
   const insets = useSafeAreaInsets();
   return (
@@ -30,7 +32,11 @@ export function Screen({
       disableScrollViewPanResponder={!scrollEnabled}
       keyboardShouldPersistTaps="handled"
       contentInsetAdjustmentBehavior="automatic"
-      contentContainerStyle={[styles.page, { paddingBottom: insets.bottom + tokens.space.xl }]}
+      style={keepAboveBottomBar ? { marginBottom: insets.bottom } : undefined}
+      contentContainerStyle={[
+        styles.page,
+        { paddingBottom: tokens.space.xl + (keepAboveBottomBar ? 0 : insets.bottom) },
+      ]}
     >
       {children}
     </ScrollView>

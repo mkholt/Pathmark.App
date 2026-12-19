@@ -1,4 +1,5 @@
 import * as Clipboard from 'expo-clipboard';
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { Text, View } from 'react-native';
 import { useSession } from '@/api/session';
@@ -15,6 +16,8 @@ const labels: Record<SignInStage, string> = {
   'pathmark-response': 'Verify the session with Pathmark',
   'local-account-save': 'Save the account on this device',
   'local-server-save': 'Mark the server verified on this device',
+  'session-active': 'Make the session available to the app',
+  'session-ended': 'Keep the session active',
 };
 const statuses = {
   started: 'In progress',
@@ -24,7 +27,8 @@ const statuses = {
 };
 
 export default function SignInDiagnosticsRoute() {
-  const { signInReport } = useSession();
+  const { signInReport, session, api, loading } = useSession();
+  const sessionState = session && api ? 'active' : loading ? 'checking' : 'signed-out';
   const [copyMessage, setCopyMessage] = useState('');
   const [copying, setCopying] = useState(false);
 
@@ -34,7 +38,7 @@ export default function SignInDiagnosticsRoute() {
     setCopyMessage('');
     try {
       const copied = await Clipboard.setStringAsync(
-        JSON.stringify({ steps: signInReport }, null, 2),
+        JSON.stringify({ sessionState, steps: signInReport }, null, 2),
       );
       setCopyMessage(copied ? 'Report copied.' : 'Could not copy the report. Try again.');
     } catch {
@@ -46,10 +50,20 @@ export default function SignInDiagnosticsRoute() {
 
   return (
     <Screen>
+      <Text selectable style={styles.heading} accessibilityLiveRegion="polite">
+        {sessionState === 'active'
+          ? 'Signed in to Pathmark'
+          : sessionState === 'checking'
+            ? 'Checking sign-in…'
+            : 'Not signed in'}
+      </Text>
+      {sessionState === 'active' && (
+        <Action title="Open Areas" onPress={() => router.dismissTo('/')} />
+      )}
       {signInReport ? (
         <>
           <Text style={styles.text}>
-            This report shows where your latest sign-in attempt stopped. It excludes account
+            This report shows what happened during your latest sign-in attempt. It excludes account
             details, tokens, and the server address. Nothing is sent automatically.
           </Text>
           <View style={styles.card} accessibilityLiveRegion="polite">
