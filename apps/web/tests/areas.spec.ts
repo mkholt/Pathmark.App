@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
+import { OPENFREEMAP_STYLE } from '@pathmark/map-config';
 import type { RouterOutputs, RouterInputs } from '../src/client';
 const map = {
   id: '00000000-0000-4000-8000-000000000010',
@@ -159,11 +160,49 @@ async function workspace(
     });
   });
 }
+async function renderedBoundary(editor: Locator) {
+  const canvas = editor.locator('canvas');
+  const points = editor.getByRole('button', { name: /Select point/ });
+  const [view, southwest, northeast] = await Promise.all([
+    canvas.boundingBox(),
+    points.nth(0).boundingBox(),
+    points.nth(2).boundingBox(),
+  ]);
+  if (!view || !southwest || !northeast) return;
+  const left = southwest.x + southwest.width / 2 - view.x;
+  const right = northeast.x + northeast.width / 2 - view.x;
+  const y = (southwest.y + southwest.height / 2 + northeast.y + northeast.height / 2) / 2 - view.y;
+  const png = (await canvas.screenshot({ scale: 'css' })).toString('base64');
+  return canvas.evaluate(
+    async (_canvas, { png, left, right, y }) => {
+      const bytes = Uint8Array.from(atob(png), (char) => char.charCodeAt(0));
+      const image = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+      const context = new OffscreenCanvas(image.width, image.height).getContext('2d')!;
+      context.drawImage(image, 0, 0);
+      const pixel = (fraction: number) =>
+        [
+          ...context.getImageData(Math.round(left + (right - left) * fraction), Math.round(y), 1, 1)
+            .data,
+        ].slice(0, 3);
+      const outside = pixel(-0.125);
+      return { outside, hole: pixel(0.5), filled: pixel(0.125)[0] < outside[0] - 10 };
+    },
+    { png, left, right, y },
+  );
+}
+
 test('creator draws/imports a boundary, reviews roadways only and publishes its geometry', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await workspace(page);
+  const hole: typeof ring = [
+    [-73.9855, 40.7495],
+    [-73.9845, 40.7495],
+    [-73.9845, 40.7505],
+    [-73.9855, 40.7505],
+    [-73.9855, 40.7495],
+  ];
+  await workspace(page, undefined, [ring, hole]);
   await page.goto('/app/maps');
   await page.getByRole('button', { name: 'Set up area', exact: true }).click();
   const editor = page.getByLabel('Area boundary editor');
@@ -174,7 +213,7 @@ test('creator draws/imports a boundary, reviews roadways only and publishes its 
   await page.getByText('Import options', { exact: true }).click();
   await page
     .getByLabel('GeoJSON boundary', { exact: true })
-    .fill(JSON.stringify({ type: 'Polygon', coordinates: [ring] }));
+    .fill(JSON.stringify({ type: 'Polygon', coordinates: [ring, hole] }));
   await page.getByRole('button', { name: 'Apply GeoJSON boundary' }).click();
   await page.getByRole('button', { name: 'Load OSM roads', exact: true }).click();
   await expect(page.getByText('Review required roadways', { exact: true })).toBeVisible();
@@ -187,6 +226,20 @@ test('creator draws/imports a boundary, reviews roadways only and publishes its 
   await page.getByRole('button', { name: 'Convert and save geometry' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.getByText('Reviewed roadway geometry')).toBeVisible();
+  // The style is usable before its sprite loads, even if the sprite request fails.
+  await page.route('https://tiles.openfreemap.org/test-sprite*', (route) => route.abort());
+  await page.route(OPENFREEMAP_STYLE, (route) =>
+    route.fulfill({
+      json: {
+        version: 8,
+        sprite: 'https://tiles.openfreemap.org/test-sprite',
+        sources: {},
+        layers: [
+          { id: 'background', type: 'background', paint: { 'background-color': '#ffffff' } },
+        ],
+      },
+    }),
+  );
   await page.getByRole('button', { name: 'Set up area', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Select', exact: true })).toHaveAttribute(
     'aria-pressed',
@@ -204,6 +257,25 @@ test('creator draws/imports a boundary, reviews roadways only and publishes its 
     })
     .toBeGreaterThan(100);
   await expect(page.getByRole('button', { name: 'Load OSM roads' })).toBeEnabled();
+  await expect(page.getByRole('option', { name: 'Exclusion 1', exact: true })).toBeAttached();
+  await expect
+    .poll(() => renderedBoundary(editor))
+    .toEqual({
+      outside: [255, 255, 255],
+      hole: [255, 255, 255],
+      filled: true,
+    });
+  const options = page.getByRole('button', { name: 'Map options' });
+  await options.click();
+  await page.getByRole('button', { name: 'Use outline only' }).click();
+  await options.click();
+  await expect
+    .poll(() => renderedBoundary(editor))
+    .toEqual({
+      outside: [237, 241, 232],
+      hole: [237, 241, 232],
+      filled: true,
+    });
 });
 test('roadway review groups, filters, highlights and removes an individual stretch from the map', async ({
   page,

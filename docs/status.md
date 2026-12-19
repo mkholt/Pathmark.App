@@ -50,8 +50,9 @@ This register separates implemented software from deployment and field acceptanc
   reveals point actions on selection, and supports undo for in-session boundary edits. After import, the web
   review groups eligible stretches by road name and filters the list by name. Groups start collapsed and can
   be toggled as a whole or expanded to review individual stretches. “Set up area” opens and focuses the saved
-  draft, or the reviewed boundary when no current draft exists. Changes to reviewed geometry require a fresh
-  road import and review.
+  draft, or the reviewed boundary when no current draft exists. Boundary fill and exclusion outlines load
+  without waiting for basemap tiles or icons and remain visible in outline-only mode. Changes to reviewed
+  geometry require a fresh road import and review.
 - API stderr has redacted JSON events for area import, publication and unexpected HTTP failures,
   plus one-minute counts of routine publication, coverage, sign-in and rate-limit rejections.
   A server-only registry controls diagnostic codes and generates the operator reference. Automatic
