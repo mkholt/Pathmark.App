@@ -15,8 +15,8 @@ const rejectionMessage: Record<WalkShareRejection, string> = {
     'Not shared. The map or walk data differs from the server. Refresh the area before retrying.',
   invalid: 'Not shared. The server could not accept this walk.',
 };
-export function SavedWalks() {
-  const { session, api, origin } = useSession();
+export function SavedWalks({ only }: { only?: string } = {}) {
+  const { session, api, origin, offline } = useSession();
   const local = useLocalWalks();
   const mutation = useMutation();
   const [result, setResult] = useState<{ api: MobileApi; rejections: WalkShareRejections }>();
@@ -38,7 +38,9 @@ export function SavedWalks() {
       }
     });
   }
-  const pending = local.walks.filter((walk) => walk.state === 'pending');
+  const pending = local.walks.filter(
+    (walk) => walk.state === 'pending' && (!only || walk.localId === only),
+  );
   return (
     <View style={{ gap: 12 }}>
       <Notice error>{local.error || mutation.error}</Notice>
@@ -58,18 +60,21 @@ export function SavedWalks() {
               {walk.payload?.confirmedChunkIds.length ?? 0} confirmed roadway sections
             </Text>
             <Action
-              secondary
-              title="Share this walk"
-              disabled={mutation.busy}
+              secondary={!only}
+              title="Share coverage"
+              disabled={mutation.busy || offline}
               onPress={() => share(walk.localId)}
             />
           </View>
         );
       })}
-      {!!pending.length && (
+      {!!pending.length && offline && (
+        <Notice>Offline · Share when connected. Your walk stays saved here.</Notice>
+      )}
+      {!only && !!pending.length && (
         <Action
           title={mutation.busy ? 'Sharing…' : 'Share saved walks'}
-          disabled={mutation.busy}
+          disabled={mutation.busy || offline}
           onPress={() => share()}
         />
       )}

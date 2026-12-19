@@ -60,10 +60,8 @@ function Join() {
             disabled={mutation.busy}
             onPress={() => {
               void mutation.run(async (api) => {
-                const joined = await api.joinMap.mutate({ token: preview.token });
-                setToken('');
-                setPreview(undefined);
-                router.replace({ pathname: '/areas/[id]', params: { id: joined.mapId } });
+                await api.joinMap.mutate({ token: preview.token });
+                router.replace('/');
               });
             }}
           />

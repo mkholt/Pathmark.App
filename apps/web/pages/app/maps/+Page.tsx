@@ -7,7 +7,7 @@ import {
   Group,
   Modal,
   Paper,
-  SimpleGrid,
+  UnstyledButton,
   Stack,
   Text,
   Textarea,
@@ -25,10 +25,16 @@ import {
   Trash2,
   Upload,
   UserPlus,
+  ChevronRight,
+  Settings,
 } from 'lucide-react';
 import { useAction, useApi, useResource, useSession } from '../../../src/api';
 import { Empty, Failure, Loading, PageHeading } from '../../../src/components';
 import { GpxReport } from '../../../src/gpx-report';
+
+const MapCoverage = lazy(() =>
+  import('../../../src/map-coverage').then((module) => ({ default: module.MapCoverage })),
+);
 
 const AreaSetup = lazy(() =>
   import('../../../src/area-setup').then((module) => ({ default: module.AreaSetup })),
@@ -43,6 +49,9 @@ export default function MapsPage() {
   const maps = useResource(
     useCallback((signal: AbortSignal) => api.listMaps.query(undefined, { signal }), [api]),
   );
+  const [openId, setOpenId] = useState<string>();
+  const [panel, setPanel] = useState<'detail' | 'report' | 'manage'>('detail');
+  const opened = maps.data?.find((map) => map.id === openId);
   const [covering, setCovering] = useState<MapView | null>(null);
   const [reporting, setReporting] = useState<MapView | null>(null);
   const [settingUp, setSettingUp] = useState<MapView | null>(null);
@@ -86,6 +95,8 @@ export default function MapsPage() {
     const { map, kind } = management;
     if (kind === 'delete') {
       await api.deleteMap.mutate({ id: map.id });
+      setOpenId(undefined);
+      setPanel('detail');
       maps.reload();
     } else {
       const data = await api.exportMapCoverage.query({ id: map.id });
@@ -107,130 +118,184 @@ export default function MapsPage() {
   };
   return (
     <>
-      <PageHeading
-        eyebrow="MAP WORKSPACE"
-        title="Maps"
-        action={
-          <Group>
-            <Button
-              variant="default"
-              leftSection={<UserPlus size={17} />}
-              onClick={() => {
-                action.clearError();
-                setToken('');
-                setPreview(undefined);
-                setJoining(true);
-              }}
-            >
-              Join a map
-            </Button>
-            <Button leftSection={<Plus size={18} />} onClick={() => edit('new')}>
-              Create a map
-            </Button>
-          </Group>
-        }
-      >
-        Create a map or join by invitation.
-      </PageHeading>
+      {!opened && (
+        <PageHeading
+          eyebrow="MAP WORKSPACE"
+          title="Maps"
+          action={
+            <Group>
+              <Button
+                variant="default"
+                leftSection={<UserPlus size={17} />}
+                onClick={() => {
+                  action.clearError();
+                  setToken('');
+                  setPreview(undefined);
+                  setJoining(true);
+                }}
+              >
+                Join a map
+              </Button>
+              <Button leftSection={<Plus size={18} />} onClick={() => edit('new')}>
+                Create a map
+              </Button>
+            </Group>
+          }
+        >
+          Create a map or join by invitation.
+        </PageHeading>
+      )}
       <Failure message={maps.error} retry={maps.reload} />
-      {maps.loading ? (
+      {maps.loading && !opened ? (
         <Loading />
+      ) : opened ? (
+        <Stack>
+          <Button
+            variant="subtle"
+            w="fit-content"
+            onClick={() => {
+              if (panel === 'detail') setOpenId(undefined);
+              else setPanel('detail');
+            }}
+          >
+            {panel === 'detail' ? 'Back to maps' : 'Back to map'}
+          </Button>
+          <PageHeading
+            eyebrow={opened.graphId ? 'REVIEWED MAP' : 'DRAFT MAP'}
+            title={
+              panel === 'detail'
+                ? opened.name
+                : panel === 'report'
+                  ? 'Report coverage'
+                  : 'Manage map'
+            }
+          >
+            {panel === 'detail'
+              ? opened.description ||
+                (opened.graphId
+                  ? 'Reviewed roadway map'
+                  : 'Set up and review roadways before collecting.')
+              : opened.name}
+          </PageHeading>
+          {panel === 'detail' && (
+            <>
+              <Group>
+                {opened.isCreator && <Badge variant="light">Creator</Badge>}
+                {opened.isWalker && <Badge variant="light">Walker</Badge>}
+                {session.isAdmin && <Badge variant="outline">Admin access</Badge>}
+              </Group>
+              <Group>
+                {opened.graphId && (opened.isWalker || session.isAdmin) && (
+                  <Button leftSection={<Upload size={18} />} onClick={() => setPanel('report')}>
+                    Report coverage
+                  </Button>
+                )}
+                {(opened.isCreator || session.isAdmin) && (
+                  <Button
+                    variant={opened.graphId ? 'default' : 'filled'}
+                    leftSection={<Settings size={18} />}
+                    onClick={() => setPanel('manage')}
+                  >
+                    Manage map
+                  </Button>
+                )}
+              </Group>
+              {opened.graphId && (
+                <Suspense fallback={<Loading />}>
+                  <MapCoverage map={opened} />
+                </Suspense>
+              )}
+            </>
+          )}
+          {panel === 'report' && opened.graphId && (opened.isWalker || session.isAdmin) && (
+            <Stack align="flex-start">
+              <Button leftSection={<MapPinPlus size={18} />} onClick={() => setCovering(opened)}>
+                Add coverage
+              </Button>
+              <Button
+                variant="default"
+                leftSection={<Upload size={18} />}
+                onClick={() => setReporting(opened)}
+              >
+                Report coverage from GPX
+              </Button>
+            </Stack>
+          )}
+          {panel === 'manage' && (opened.isCreator || session.isAdmin) && (
+            <Stack align="flex-start">
+              <Button onClick={() => setSettingUp(opened)}>Set up area</Button>
+              <Button
+                variant="default"
+                leftSection={<Pencil size={18} />}
+                onClick={() => edit(opened)}
+              >
+                Edit details
+              </Button>
+              <Button
+                variant="default"
+                leftSection={<KeyRound size={18} />}
+                onClick={() => openInvite(opened)}
+              >
+                Invite a walker
+              </Button>
+              {opened.graphId && (
+                <Button
+                  variant="default"
+                  leftSection={<Download size={18} />}
+                  onClick={() => openManagement(opened, 'export')}
+                >
+                  Export coverage
+                </Button>
+              )}
+              <Button
+                color="red"
+                variant="subtle"
+                leftSection={<Trash2 size={18} />}
+                onClick={() => openManagement(opened, 'delete')}
+              >
+                Delete map
+              </Button>
+            </Stack>
+          )}
+        </Stack>
       ) : maps.data?.length ? (
-        <SimpleGrid cols={{ base: 1, md: 2 }}>
+        <Stack gap="sm">
           {maps.data.map((map) => (
-            <Paper key={map.id} p="xl" withBorder className="map-card">
-              <Stack gap="md">
-                <Group gap={6}>
-                  {map.isCreator && <Badge variant="light">Creator</Badge>}
-                  {map.isWalker && (
-                    <Badge color="blue" variant="light">
-                      Walker
-                    </Badge>
-                  )}
-                  {session.isAdmin && (
-                    <Badge color="gray" variant="outline">
-                      Admin access
-                    </Badge>
-                  )}
+            <Paper key={map.id} withBorder>
+              <UnstyledButton
+                w="100%"
+                p="md"
+                onClick={() => {
+                  setOpenId(map.id);
+                  setPanel('detail');
+                }}
+                aria-label={`Open ${map.name}`}
+              >
+                <Group wrap="nowrap" justify="space-between">
+                  <div>
+                    <Title order={2} size="h4">
+                      {map.name}
+                    </Title>
+                    <Text c="dimmed" size="sm">
+                      {[
+                        map.graphId ? 'Reviewed roadway map' : 'Draft',
+                        map.isCreator && 'Creator',
+                        map.isWalker && 'Walker',
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </Text>
+                  </div>
+                  <ChevronRight aria-hidden="true" size={20} />
                 </Group>
-                <Title order={2} size="h3">
-                  {map.name}
-                </Title>
-                <Text c="dimmed" size="sm">
-                  {map.description || 'No description yet.'}
-                </Text>
-                <Text size="xs" c="dimmed">
-                  {map.graphId ? 'Reviewed roadway geometry' : 'Draft · No geometry'}
-                </Text>
-                {map.graphId && (map.isWalker || session.isAdmin) && (
-                  <Group>
-                    <Button
-                      h={44}
-                      leftSection={<MapPinPlus size={18} />}
-                      onClick={() => setCovering(map)}
-                    >
-                      Add coverage
-                    </Button>
-                    <Button
-                      h={44}
-                      variant="default"
-                      leftSection={<Upload size={18} />}
-                      onClick={() => setReporting(map)}
-                    >
-                      Report coverage from GPX
-                    </Button>
-                  </Group>
-                )}
-                {(map.isCreator || session.isAdmin) && (
-                  <Group mt="xs">
-                    <Button variant="default" onClick={() => setSettingUp(map)}>
-                      Set up area
-                    </Button>
-                    <Button
-                      variant="light"
-                      size="sm"
-                      leftSection={<Pencil size={15} />}
-                      onClick={() => edit(map)}
-                    >
-                      Edit details
-                    </Button>
-                    <Button
-                      variant="default"
-                      size="sm"
-                      leftSection={<KeyRound size={15} />}
-                      onClick={() => openInvite(map)}
-                    >
-                      Invite a walker
-                    </Button>
-                    {map.graphId && (
-                      <Button
-                        h={44}
-                        variant="default"
-                        leftSection={<Download size={17} />}
-                        onClick={() => openManagement(map, 'export')}
-                      >
-                        Export coverage
-                      </Button>
-                    )}
-                    <Button
-                      h={44}
-                      color="red"
-                      variant="subtle"
-                      leftSection={<Trash2 size={17} />}
-                      onClick={() => openManagement(map, 'delete')}
-                    >
-                      Delete map
-                    </Button>
-                  </Group>
-                )}
-              </Stack>
+              </UnstyledButton>
             </Paper>
           ))}
-        </SimpleGrid>
+        </Stack>
       ) : (
         !maps.error && (
           <Empty title="No maps yet">
-            Create a map, or ask a map creator for an invitation code to join their map.
+            Create a map, or ask a map creator for an invitation code.
           </Empty>
         )
       )}
@@ -287,7 +352,7 @@ export default function MapsPage() {
         opened={covering !== null}
         onClose={() => setCovering(null)}
         title={covering ? `Manual coverage · ${covering.name}` : 'Manual coverage'}
-        size="xl"
+        size="min(80rem, 100%)"
         centered
       >
         {covering && (

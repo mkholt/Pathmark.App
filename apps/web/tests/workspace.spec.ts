@@ -100,7 +100,10 @@ test('creator and walker actions stay specific to each map', async ({ page }) =>
   await page.goto('/app/maps');
   await expect(page.getByRole('heading', { name: creatorMap.name })).toBeVisible();
   await expect(page.getByRole('heading', { name: walkerMap.name })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Edit details' })).toHaveCount(1);
+  await expect(page.getByRole('button', { name: 'Edit details' })).toHaveCount(0);
+  await page.getByRole('button', { name: `Open ${walkerMap.name}` }).click();
+  await expect(page.getByRole('button', { name: 'Manage map' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Back to maps' }).click();
   await expect(page.getByRole('link', { name: 'System settings' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Create a map', exact: true }).click();
   await page.getByLabel('Map name').fill('New community map');
@@ -149,6 +152,8 @@ test('map creator can download coverage and confirm deletion after a warning', a
     await route.fulfill({ json: { result: { data: null } } });
   });
   await page.goto('/app/maps');
+  await page.getByRole('button', { name: `Open ${creatorMap.name}` }).click();
+  await page.getByRole('button', { name: 'Manage map' }).click();
   const remove = page.getByRole('button', { name: 'Delete map', exact: true });
   const exportCoverage = page.getByRole('button', { name: 'Export coverage', exact: true });
   await expect(remove).toHaveCount(1);
@@ -239,7 +244,7 @@ test('mobile navigation opens and pages do not overflow', async ({ page }) => {
     true,
   );
   await page.getByRole('button', { name: 'Toggle navigation' }).click();
-  await page.getByRole('link', { name: 'Walks', exact: true }).click();
+  await page.getByRole('link', { name: 'Walk records', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Your walks' })).toBeVisible();
   await page.screenshot({ path: '../../artifacts/admin-ui/walks-mobile.png', fullPage: true });
 });

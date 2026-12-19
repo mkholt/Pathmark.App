@@ -164,9 +164,11 @@ test('live-test UI exposes final-write retry without reopening collection or hid
 
 test('participant navigation retains always-visible local Stop and isolates test recording', () => {
   const layout = read('apps/mobile/app/_layout.tsx');
-  assert.match(layout, /<CollectionSafety \/>/);
+  assert.match(layout, /<CollectionSafety>\s*<Stack[\s\S]*<\/Stack>\s*<\/CollectionSafety>/);
+  assert.doesNotMatch(layout, /name="(?:create-area|setup-area)"/);
   const safety = read('apps/mobile/src/components/collection-safety.tsx');
   assert.match(safety, /tracking\.stopTracking\(\)/);
+  assert.match(safety, /needsStopRecovery[\s\S]*title=\{busy \? 'Stopping…' : 'Stop'\}/);
   assert.doesNotMatch(safety, /submitCoverage|fetch\(|\.mutate\(/);
   assert.match(read('apps/mobile/src/area-collection.ts'), /tracking\.startTracking\(\s*packet,/);
   assert.doesNotMatch(read('apps/mobile/app/walk.tsx'), /recordGps|GpsRecordings/);

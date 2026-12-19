@@ -28,9 +28,6 @@ export default function AccountRoute() {
           <Text style={styles.detail}>{auth.session.isAdmin ? 'Admin' : 'Member'}</Text>
         )}
         <Notice error>{auth.error}</Notice>
-        {auth.session && (
-          <Action secondary title="Walk records" onPress={() => router.push('/walks')} />
-        )}
         <Action
           secondary
           title={busy ? 'Signing out…' : 'Sign out / retry provider sign-out'}

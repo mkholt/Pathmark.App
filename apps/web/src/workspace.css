@@ -148,7 +148,7 @@ textarea:focus-visible {
   min-width: var(--pathmark-target-web);
 }
 .boundary-map-canvas {
-  height: clamp(23rem, 62dvh, 52rem);
+  height: clamp(23rem, 59dvh, 52rem);
   overflow: hidden;
   border: 1px solid var(--pathmark-border);
   border-radius: var(--pathmark-radius-card);

@@ -35,13 +35,14 @@ function Walks() {
         </View>
       ))}
       <Notice error>{shared.error}</Notice>
-      <Notice>
-        Private manual records. Local GPS test walks are stored separately on this device.
-      </Notice>
+      <Text accessibilityRole="header" style={styles.heading}>
+        Manual walk records
+      </Text>
+      <Text style={styles.detail}>These records don’t collect GPS or update shared coverage.</Text>
       {result.loading && <Loading />}
       <Notice error>{result.error}</Notice>
       {!result.loading && !result.error && !result.data?.length && (
-        <Notice>No walk records yet. Open an area to add one.</Notice>
+        <Notice>No manual walk records yet. Add one in the web workspace.</Notice>
       )}
       {result.data?.map((walk) => (
         <WalkCard key={walk.id} walk={walk} reload={result.reload} />

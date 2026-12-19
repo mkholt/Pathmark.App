@@ -22,7 +22,7 @@ export function CoverageMap({
   selected: ReadonlySet<number>;
   covered: ReadonlySet<number>;
   focused: { id: number } | null;
-  pick: (id: number) => void;
+  pick?: (id: number) => void;
 }) {
   const host = useRef<HTMLDivElement>(null);
   const map = useRef<maplibregl.Map | null>(null);
@@ -75,7 +75,7 @@ export function CoverageMap({
       const id = ids.values().next().value;
       if (typeof id === 'number') {
         setMessage('');
-        onPick.current(id);
+        onPick.current?.(id);
       }
     });
     return () => {

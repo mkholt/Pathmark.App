@@ -58,6 +58,7 @@ export function BoundaryMap({
   highlightRoad,
   roadActions,
   disabled = false,
+  readOnly = false,
 }: {
   extent: SnapshotExtent;
   focus?: Coordinate[];
@@ -69,6 +70,7 @@ export function BoundaryMap({
   highlightRoad: (id?: string) => void;
   roadActions?: ReactNode;
   disabled?: boolean;
+  readOnly?: boolean;
 }) {
   const [ringIndex, setRingIndex] = useState(0);
   const active = rings[ringIndex] ? ringIndex : 0;
@@ -79,7 +81,7 @@ export function BoundaryMap({
     tool: rings[0].length ? 'pan' : 'points',
   });
   // A newly loaded draft opens in Select mode so clicking a road cannot edit the boundary.
-  const tool = roads && choice.roads !== roads ? 'pan' : choice.tool;
+  const tool = readOnly || (roads && choice.roads !== roads) ? 'pan' : choice.tool;
   const [history, setHistory] = useState<Edit[]>([]);
   const undo = history.at(-1)?.after === rings ? history.at(-1) : undefined;
   const recordEdit = (next: Coordinate[][]) => {
@@ -245,8 +247,12 @@ export function BoundaryMap({
       element.className = 'boundary-vertex';
       element.style.setProperty('--boundary-point-color', tokens.map.selection);
       element.setAttribute('aria-label', `Select point ${index + 1}`);
-      element.disabled = disabled;
-      const marker = new maplibregl.Marker({ element, draggable: !disabled, clickTolerance: 4 })
+      element.disabled = disabled || readOnly;
+      const marker = new maplibregl.Marker({
+        element,
+        draggable: !disabled && !readOnly,
+        clickTolerance: 4,
+      })
         .setLngLat(position)
         .addTo(instance);
       element.addEventListener('click', (event) => {
@@ -311,7 +317,7 @@ export function BoundaryMap({
       items.forEach((marker) => marker.remove());
       markers.current = [];
     };
-  }, [vertices, active, disabled, west, south, east, north]);
+  }, [vertices, active, disabled, readOnly, west, south, east, north]);
   useEffect(() => {
     markers.current.forEach((marker, index) =>
       marker.getElement().setAttribute('aria-pressed', String(index === vertexIndex)),
@@ -436,164 +442,181 @@ export function BoundaryMap({
       instance.off('style.load', draw);
     };
   }, [rings, active, issue, roads, selected, highlighted, west, south, east, north]);
-  const prompt = disabled
-    ? 'Drawing is unavailable while saving or loading roads.'
-    : {
-        points: remainingVertices
-          ? `Click the map to add points to ${active ? `exclusion ${active}` : 'the outer boundary'}.`
-          : 'Point limit reached. Select and remove a point to make room.',
-        rectangle: corner
-          ? 'Choose the opposite corner.'
-          : vertices.length
-            ? 'Choose two opposite corners to replace the current outline.'
-            : 'Zoom in to the area, then choose the first corner of the rectangle.',
-        pan: roads
-          ? 'Click a roadway stretch to highlight it and change whether it is required.'
-          : 'Drag to pan. Select a point to edit it, or move it by dragging or using the arrow keys.',
-        move: 'Click the map to move the selected point.',
-        insert: 'Click the map to add a new point after the selected point.',
-      }[tool];
+  const prompt =
+    readOnly && disabled
+      ? 'Inspect the boundary and required roadways before saving.'
+      : disabled
+        ? 'Drawing is unavailable while saving or loading roads.'
+        : {
+            points: remainingVertices
+              ? `Click the map to add points to ${active ? `exclusion ${active}` : 'the outer boundary'}.`
+              : 'Point limit reached. Select and remove a point to make room.',
+            rectangle: corner
+              ? 'Choose the opposite corner.'
+              : vertices.length
+                ? 'Choose two opposite corners to replace the current outline.'
+                : 'Zoom in to the area, then choose the first corner of the rectangle.',
+            pan: roads
+              ? 'Click a roadway stretch to highlight it and change whether it is required.'
+              : 'Drag to pan. Select a point to edit it, or move it by dragging or using the arrow keys.',
+            move: 'Click the map to move the selected point.',
+            insert: 'Click the map to add a new point after the selected point.',
+          }[tool];
   const updateRing = (next: Coordinate[]) =>
     recordEdit(rings.map((ring, i) => (i === active ? next : ring)));
   const mode = tool === 'move' || tool === 'insert' ? 'pan' : tool;
   const canPlace = !disabled && tool !== 'pan' && (tool !== 'points' || remainingVertices > 0);
   return (
     <Stack gap="xs">
-      <Group gap="xs" role="group" aria-label="Boundary tools" className="boundary-tools">
-        {modes.map(({ tool: value, label, icon: Icon }) => (
-          <Button
-            key={value}
-            ref={value === 'pan' ? selectMode : undefined}
-            variant={mode === value ? 'filled' : 'default'}
-            aria-pressed={mode === value}
-            leftSection={<Icon size={16} />}
-            disabled={
-              disabled || (value === 'rectangle' && remainingVertices + vertices.length < 4)
-            }
-            onClick={() => {
-              if (tool !== value) activateTool(value);
-            }}
-          >
-            {label}
-          </Button>
-        ))}
-        <ActionIcon
-          variant="default"
-          aria-label="Undo boundary edit"
-          title="Undo boundary edit"
-          disabled={disabled || !undo}
-          onClick={() => {
-            if (!undo) return;
-            setHistory((edits) => edits.slice(0, -1));
-            chooseRing(undo.ring, mode === 'points' ? 'points' : 'pan');
-            change(undo.before);
-          }}
-        >
-          <Undo2 size={17} />
-        </ActionIcon>
-      </Group>
-      <Group gap="xs" role="group" aria-label="Boundary outlines" className="boundary-outlines">
-        <NativeSelect
-          className="boundary-ring-select"
-          aria-label="Boundary outline"
-          value={String(active)}
-          disabled={disabled}
-          data={rings.map((_, index) => ({ value: String(index), label: ringName(index) }))}
-          onChange={(event) => chooseRing(Number(event.currentTarget.value))}
-        />
-        <Button
-          variant="default"
-          leftSection={<Plus size={16} />}
-          disabled={disabled || !!issue || remainingVertices < 3}
-          onClick={() => {
-            chooseRing(rings.length, 'points');
-            recordEdit([...rings, []]);
-          }}
-        >
-          Add exclusion
-        </Button>
-        <ActionIcon
-          variant="default"
-          aria-label={active ? `Remove exclusion ${active}` : 'Clear outer boundary'}
-          title={active ? `Remove exclusion ${active}` : 'Clear outer boundary'}
-          disabled={disabled || (!active && !vertices.length)}
-          onClick={() => {
-            chooseRing(0);
-            recordEdit(active ? rings.filter((_, i) => i !== active) : [[], ...rings.slice(1)]);
-          }}
-        >
-          <Trash2 size={16} />
-        </ActionIcon>
-        <Popover withinPortal={false} position="bottom-end" width={270} trapFocus returnFocus>
-          <Popover.Target>
-            <ActionIcon
-              variant="default"
-              aria-label="Map options"
-              title="Map options"
-              className="boundary-map-options"
-            >
-              <SlidersHorizontal size={17} />
-            </ActionIcon>
-          </Popover.Target>
-          {/* Let Escape close the popover before Mantine's parent modal. */}
-          <Popover.Dropdown data-mantine-stop-propagation="true">
-            <Stack gap="sm">
+      {!readOnly && (
+        <>
+          <Group gap="xs" role="group" aria-label="Boundary tools" className="boundary-tools">
+            {modes.map(({ tool: value, label, icon: Icon }) => (
               <Button
-                data-mantine-stop-propagation="true"
-                variant="default"
-                disabled={!canPlace}
+                key={value}
+                ref={value === 'pan' ? selectMode : undefined}
+                variant={mode === value ? 'filled' : 'default'}
+                aria-pressed={mode === value}
+                leftSection={<Icon size={16} />}
+                disabled={
+                  disabled || (value === 'rectangle' && remainingVertices + vertices.length < 4)
+                }
                 onClick={() => {
-                  const center = map.current?.getCenter();
-                  if (center) placePoint.current([center.lng, center.lat]);
+                  if (tool !== value) activateTool(value);
                 }}
               >
-                Place at map centre
+                {label}
               </Button>
-              <Button
-                data-mantine-stop-propagation="true"
-                variant="default"
-                disabled={!rings[0].length}
-                onClick={() => fitBoundary(map.current, rings[0])}
-              >
-                Fit boundary
-              </Button>
-              <TextInput
-                data-mantine-stop-propagation="true"
-                label="Map centre longitude"
-                value={lon}
-                onChange={(e) => setLon(e.currentTarget.value)}
-              />
-              <TextInput
-                data-mantine-stop-propagation="true"
-                label="Map centre latitude"
-                value={lat}
-                onChange={(e) => setLat(e.currentTarget.value)}
-              />
-              <Button
-                data-mantine-stop-propagation="true"
-                variant="default"
-                disabled={
-                  !lon.trim() ||
-                  !lat.trim() ||
-                  !inSnapshotExtent([Number(lon), Number(lat)], extent)
-                }
-                onClick={() =>
-                  map.current?.jumpTo({ center: [Number(lon), Number(lat)], zoom: 14 })
-                }
-              >
-                Move map centre
-              </Button>
-              <Button
-                data-mantine-stop-propagation="true"
-                variant="default"
-                onClick={() => map.current?.setStyle(BLANK_MAP_STYLE)}
-              >
-                Use outline only
-              </Button>
-            </Stack>
-          </Popover.Dropdown>
-        </Popover>
-      </Group>
+            ))}
+            <ActionIcon
+              variant="default"
+              aria-label="Undo boundary edit"
+              title="Undo boundary edit"
+              disabled={disabled || !undo}
+              onClick={() => {
+                if (!undo) return;
+                setHistory((edits) => edits.slice(0, -1));
+                chooseRing(undo.ring, mode === 'points' ? 'points' : 'pan');
+                change(undo.before);
+              }}
+            >
+              <Undo2 size={17} />
+            </ActionIcon>
+          </Group>
+          <Group gap="xs" role="group" aria-label="Boundary outlines" className="boundary-outlines">
+            <NativeSelect
+              className="boundary-ring-select"
+              aria-label="Boundary outline"
+              value={String(active)}
+              disabled={disabled}
+              data={rings.map((_, index) => ({ value: String(index), label: ringName(index) }))}
+              onChange={(event) => chooseRing(Number(event.currentTarget.value))}
+            />
+            <Button
+              variant="default"
+              leftSection={<Plus size={16} />}
+              disabled={disabled || !!issue || remainingVertices < 3}
+              onClick={() => {
+                chooseRing(rings.length, 'points');
+                recordEdit([...rings, []]);
+              }}
+            >
+              Add exclusion
+            </Button>
+            <ActionIcon
+              variant="default"
+              aria-label={active ? `Remove exclusion ${active}` : 'Clear outer boundary'}
+              title={active ? `Remove exclusion ${active}` : 'Clear outer boundary'}
+              disabled={disabled || (!active && !vertices.length)}
+              onClick={() => {
+                chooseRing(0);
+                recordEdit(active ? rings.filter((_, i) => i !== active) : [[], ...rings.slice(1)]);
+              }}
+            >
+              <Trash2 size={16} />
+            </ActionIcon>
+            <Popover withinPortal={false} position="bottom-end" width={270} trapFocus returnFocus>
+              <Popover.Target>
+                <ActionIcon
+                  variant="default"
+                  aria-label="Map options"
+                  title="Map options"
+                  className="boundary-map-options"
+                >
+                  <SlidersHorizontal size={17} />
+                </ActionIcon>
+              </Popover.Target>
+              {/* Let Escape close the popover before Mantine's parent modal. */}
+              <Popover.Dropdown data-mantine-stop-propagation="true">
+                <Stack gap="sm">
+                  <Button
+                    data-mantine-stop-propagation="true"
+                    variant="default"
+                    disabled={!canPlace}
+                    onClick={() => {
+                      const center = map.current?.getCenter();
+                      if (center) placePoint.current([center.lng, center.lat]);
+                    }}
+                  >
+                    Place at map centre
+                  </Button>
+                  <Button
+                    data-mantine-stop-propagation="true"
+                    variant="default"
+                    disabled={!rings[0].length}
+                    onClick={() => fitBoundary(map.current, rings[0])}
+                  >
+                    Fit boundary
+                  </Button>
+                  <TextInput
+                    data-mantine-stop-propagation="true"
+                    label="Map centre longitude"
+                    value={lon}
+                    onChange={(e) => setLon(e.currentTarget.value)}
+                  />
+                  <TextInput
+                    data-mantine-stop-propagation="true"
+                    label="Map centre latitude"
+                    value={lat}
+                    onChange={(e) => setLat(e.currentTarget.value)}
+                  />
+                  <Button
+                    data-mantine-stop-propagation="true"
+                    variant="default"
+                    disabled={
+                      !lon.trim() ||
+                      !lat.trim() ||
+                      !inSnapshotExtent([Number(lon), Number(lat)], extent)
+                    }
+                    onClick={() =>
+                      map.current?.jumpTo({ center: [Number(lon), Number(lat)], zoom: 14 })
+                    }
+                  >
+                    Move map centre
+                  </Button>
+                  <Button
+                    data-mantine-stop-propagation="true"
+                    variant="default"
+                    onClick={() => map.current?.setStyle(BLANK_MAP_STYLE)}
+                  >
+                    Use outline only
+                  </Button>
+                </Stack>
+              </Popover.Dropdown>
+            </Popover>
+          </Group>
+        </>
+      )}
+      {readOnly && (
+        <Group gap="xs">
+          <Button variant="default" onClick={() => fitBoundary(map.current, rings[0])}>
+            Fit boundary
+          </Button>
+          <Button variant="default" onClick={() => map.current?.setStyle(BLANK_MAP_STYLE)}>
+            Use outline only
+          </Button>
+        </Group>
+      )}
       <Text id={promptId} size="sm" c="dimmed" aria-live="polite" className="boundary-tool-prompt">
         {prompt}
       </Text>
@@ -606,14 +629,14 @@ export function BoundaryMap({
       <div
         ref={host}
         className="boundary-map-canvas"
-        aria-label="Area boundary editor"
+        aria-label={readOnly ? 'Roadway preview map' : 'Area boundary editor'}
         aria-describedby={promptId}
         data-drawing={canPlace || undefined}
         data-placement={
           tool === 'rectangle' || tool === 'move' || tool === 'insert' ? 'true' : undefined
         }
       />
-      {point && mode === 'pan' && (
+      {!readOnly && point && mode === 'pan' && (
         <Group
           gap="xs"
           role="group"

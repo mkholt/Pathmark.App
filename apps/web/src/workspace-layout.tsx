@@ -22,7 +22,7 @@ import {
   Title,
 } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
-import { Footprints, LayoutDashboard, LogOut, Map, Settings } from 'lucide-react';
+import { Footprints, LogOut, Map, Settings } from 'lucide-react';
 import { usePageContext } from 'vike-react/usePageContext';
 import { SessionContext } from './api';
 
@@ -94,9 +94,8 @@ export default function Layout({ children }: { children: ReactNode }) {
     }
   };
   const links = [
-    { href: '/app', label: 'Overview', icon: LayoutDashboard },
     { href: '/app/maps', label: 'Maps', icon: Map },
-    { href: '/app/walks', label: 'Walks', icon: Footprints },
+    { href: '/app/walks', label: 'Walk records', icon: Footprints },
     ...(session?.isAdmin
       ? [{ href: '/app/settings', label: 'System settings', icon: Settings }]
       : []),
@@ -153,7 +152,10 @@ export default function Layout({ children }: { children: ReactNode }) {
                     href={link.href}
                     label={link.label}
                     leftSection={<link.icon size={19} />}
-                    active={page.urlPathname === link.href}
+                    active={
+                      page.urlPathname === link.href ||
+                      (link.href === '/app/maps' && page.urlPathname === '/app')
+                    }
                     onClick={close}
                     className="workspace-link"
                   />

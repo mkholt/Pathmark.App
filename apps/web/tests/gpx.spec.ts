@@ -91,6 +91,8 @@ async function workspace(page: Page, { changed = false, retry = false } = {}) {
     return route.fulfill({ status: 404 });
   });
   await page.goto('/app/maps');
+  await page.getByRole('button', { name: 'Open Synthetic GPX area', exact: true }).click();
+  await page.getByRole('button', { name: 'Report coverage', exact: true }).click();
   const button = page.getByRole('button', { name: 'Report coverage from GPX' });
   await expect(button).toHaveCount(1);
   await button.click();
@@ -112,7 +114,7 @@ test('GPX stays local and coverage is shared only after review, with a stable re
 }) => {
   const { dialog, submissions } = await workspace(page, { retry: true });
   await review(page, normal);
-  await expect(dialog.getByRole('status')).toContainText(/Confirmed \d+ m/);
+  await expect(dialog.getByText(/^Confirmed /)).toContainText(/Confirmed \d+ m/);
   expect(submissions).toEqual([]);
   const share = dialog.getByRole('button', { name: 'Share coverage' });
   await share.click();

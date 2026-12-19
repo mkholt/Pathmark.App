@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Pathmark · Layout review</title>
+    <link rel="stylesheet" href="./palette.css" />
+    <link rel="stylesheet" href="./map.css" />
+    <link rel="stylesheet" href="./style.css" />
+    <script type="module" src="./prototype.js"></script>
+  </head>
+  <body>
+    <header class="review-header">
+      <div class="identity">
+        <img src="./roadmark.svg" alt="" width="40" height="40" />
+        <div><strong>Pathmark</strong><span> / Design review</span></div>
+      </div>
+      <span class="review-tag">WORKING PROTOTYPE · SYNTHETIC DATA</span>
+    </header>
+    <main class="review">
+      <section class="intro" aria-labelledby="review-title">
+        <p class="eyebrow">APP LAYOUT · PROPOSAL 02</p>
+        <h1 id="review-title">A place for each task.</h1>
+        <p>
+          On the phone: walk and share. On the web: review coverage and manage maps. Try a flow,
+          then change the layout choices.
+        </p>
+      </section>
+      <div class="studio">
+        <nav class="screen-picker" aria-label="Prototype screens">
+          <div class="panel-label">SCREENS</div>
+          <div id="screens"></div>
+        </nav>
+        <section class="stage" aria-labelledby="stage-title">
+          <header class="stage-head">
+            <div>
+              <span class="eyebrow" id="stage-platform"></span>
+              <h2 id="stage-title"></h2>
+            </div>
+            <button class="quiet" id="reset" type="button">Reset flow</button>
+          </header>
+          <div id="mock"></div>
+          <div class="stage-foot" id="caption"></div>
+        </section>
+        <aside class="controls" aria-label="Layout review controls">
+          <div class="panel-label">TWEAK THE MOCK</div>
+          <div class="controls-body">
+            <label for="home">Phone · Areas header</label>
+            <select id="home">
+              <option value="focused">Areas first</option>
+              <option value="join">Join button first</option>
+            </select>
+            <label for="mapKey">Phone · Map key</label>
+            <select id="mapKey">
+              <option value="collapsed">Open on demand</option>
+              <option value="open">Open by default</option>
+            </select>
+            <label for="entry">Web · Landing view</label>
+            <select id="entry">
+              <option value="maps">Open Maps</option>
+              <option value="overview">Keep Overview</option>
+            </select>
+            <hr />
+            <label for="scenario">Screen scenario</label>
+            <select id="scenario" aria-describedby="scenario-hint"></select>
+            <p class="small" id="scenario-hint">Examples only. No data is collected or shared.</p>
+            <hr />
+            <label for="notes">Your notes</label>
+            <textarea
+              id="notes"
+              rows="4"
+              placeholder="What would you move, rename or remove?"
+            ></textarea>
+            <div class="note-actions">
+              <button class="button secondary" id="copy" type="button">Copy review</button
+              ><button class="quiet" id="download" type="button">Download</button>
+            </div>
+            <p class="small" id="feedback" role="status">
+              Choices and notes stay in this browser when storage is available.
+            </p>
+          </div>
+        </aside>
+      </div>
+    </main>
+  </body>
+</html>
