@@ -14,7 +14,9 @@ export function useAreas() {
             (area) => !!area.graph,
           );
         try {
-          return (await api.listMaps.query(undefined, { signal })).filter((area) => !!area.graphId);
+          return (await api.listMaps.query({ includePreviews: true }, { signal })).filter(
+            (area) => !!area.graphId,
+          );
         } catch (error) {
           if (!owner || !origin || !canUseOfflineCache(error) || signal.aborted) throw error;
           return (await (await participantStore(origin)).areas(owner)).filter(

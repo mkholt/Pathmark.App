@@ -72,6 +72,7 @@ test('capture synthetic web screens and verify the offline mobile/web atlas', as
       const session: RouterOutputs['getSession'] = {
         id: 'synthetic-user',
         name: 'Synthetic tester',
+        email: 'synthetic@example.invalid',
         isAdmin: mode === 'admin',
         csrfToken: 'synthetic-csrf',
       };

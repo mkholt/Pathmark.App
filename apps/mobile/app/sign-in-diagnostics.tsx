@@ -58,7 +58,7 @@ export default function SignInDiagnosticsRoute() {
             : 'Not signed in'}
       </Text>
       {sessionState === 'active' && (
-        <Action title="Open Areas" onPress={() => router.dismissTo('/')} />
+        <Action icon="map" title="Open Areas" onPress={() => router.dismissTo('/')} />
       )}
       {signInReport ? (
         <>
@@ -77,6 +77,7 @@ export default function SignInDiagnosticsRoute() {
           </View>
           <Action
             secondary
+            icon="copy"
             title="Copy report"
             disabled={copying}
             onPress={() => void copyReport()}

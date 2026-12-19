@@ -12,6 +12,7 @@ export default function DebuggingRoute() {
       {session?.isAdmin && (
         <>
           <Action
+            icon="walk"
             title="Record a GPS trace"
             onPress={() => setChoosingArea(true)}
             disabled={choosingArea}
@@ -21,10 +22,10 @@ export default function DebuggingRoute() {
       )}
       <Action
         secondary
+        icon="folder"
         title="Private recordings"
         onPress={() => router.push('/private-recordings')}
       />
-      <Action secondary title="Google compatibility" onPress={() => router.push('/google-test')} />
     </Screen>
   );
 }
@@ -37,7 +38,7 @@ function RecordingAreas() {
       <Notice>Choose a reviewed area for your own adult test walk.</Notice>
       {areas.loading && <Loading />}
       <Notice error>{areas.error}</Notice>
-      {!!areas.error && <Action secondary title="Retry" onPress={areas.reload} />}
+      {!!areas.error && <Action secondary icon="refresh" title="Retry" onPress={areas.reload} />}
       {!areas.loading && !areas.error && !reviewedAreas?.length && (
         <Notice>Set up and review an area before recording a trace.</Notice>
       )}
@@ -45,6 +46,7 @@ function RecordingAreas() {
         <Action
           key={area.id}
           secondary
+          icon="next"
           title={`Open ${area.name}`}
           onPress={() =>
             router.push({ pathname: '/areas/[id]', params: { id: area.id, debug: 'gps' } })

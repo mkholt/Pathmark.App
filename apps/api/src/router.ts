@@ -1,3 +1,4 @@
+import { areaPreview } from './area-preview.ts';
 import { decodePolygon } from '../../../packages/maps/src/boundary.ts';
 import {
   areaBounds,
@@ -107,15 +108,20 @@ export const appRouter = t.router({
   ),
   signInWithGoogle: t.procedure
     .input(z.object({ credential: z.string().min(1).max(8192) }).strict())
-    .mutation(({ ctx, input }) => {
+    .mutation(async ({ ctx, input }) => {
       if (!ctx.webLogin)
         throw new TRPCError({
           code: 'SERVICE_UNAVAILABLE',
           message: 'Google sign-in has not been configured.',
         });
-      return ctx.webLogin.signIn(input.credential);
+      const session = await ctx.webLogin.signIn(input.credential);
+      return { ...session, email: ctx.store.accountEmail(session.id) };
     }),
-  getSession: authenticated.query(({ ctx }) => ({ ...ctx.user, csrfToken: ctx.csrf ?? '' })),
+  getSession: authenticated.query(({ ctx }) => ({
+    ...ctx.user,
+    email: ctx.store.accountEmail(ctx.user.id),
+    csrfToken: ctx.csrf ?? '',
+  })),
   logout: mutation.mutation(({ ctx }) => {
     if (ctx.sessionToken) ctx.store.deleteSession(ctx.sessionToken);
     ctx.clearSession();
@@ -140,6 +146,7 @@ export const appRouter = t.router({
       ...map,
       graph,
       sharedChunkIds,
+      preview: packet ? areaPreview(packet.overlay) : null,
       sharedLengthM: packet ? coveredLength(sharedChunkIds, packet) : 0,
       fetchedAt: new Date().toISOString(),
     };
@@ -378,7 +385,18 @@ export const appRouter = t.router({
       }
       return packet.descriptor;
     }),
-  listMaps: authenticated.query(({ ctx }) => ctx.store.listMaps(ctx.user)),
+  listMaps: authenticated
+    .input(z.object({ includePreviews: z.boolean() }).strict().optional())
+    .query(({ ctx, input }) => {
+      const maps = ctx.store.listMaps(ctx.user);
+      return maps.map((map) => {
+        const packet = input?.includePreviews && map.graphId ? ctx.store.graph(map.graphId) : null;
+        return {
+          ...map,
+          ...(input?.includePreviews && { preview: packet ? areaPreview(packet.overlay) : null }),
+        };
+      });
+    }),
   createMap: mutation
     .input(
       mapInput.extend({ graphId: graphIdSchema.optional(), joinAsWalker: z.boolean().optional() }),

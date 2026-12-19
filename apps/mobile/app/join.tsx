@@ -33,6 +33,7 @@ function Join() {
       />
       {!!token && !valid && <Notice error>Enter the complete 64-character invitation code.</Notice>}
       <Action
+        icon="link"
         title="Review invitation"
         disabled={!valid || mutation.busy}
         onPress={() => {
@@ -56,6 +57,7 @@ function Join() {
             Expires {new Date(preview.result.expiresAt).toLocaleDateString()}
           </Text>
           <Action
+            icon="join"
             title="Join as walker"
             disabled={mutation.busy}
             onPress={() => {

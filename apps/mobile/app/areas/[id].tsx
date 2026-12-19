@@ -10,6 +10,7 @@ import { Action, Loading, Notice, PrivateScreen, Screen } from '@/components/ui'
 import { RoadwayMap } from '@/components/roadway-map';
 import { areaCompatible, startArea } from '@/area-collection';
 import { sharedCoverageAlertSettings } from '@/shared-coverage-alert-settings';
+import { formatRoadDistance } from '@/maps/road-segment';
 import { styles, tokens } from '@/theme';
 export default function AreaRoute() {
   return (
@@ -57,7 +58,7 @@ function AreaDetail() {
           if (focused) {
             setPhoneAlertDefault(null);
             setAlertSettingError(
-              'Phone alert setting could not be read. You can still start a walk.',
+              'Notification setting could not be read. You can still start a walk.',
             );
           }
         },
@@ -76,7 +77,7 @@ function AreaDetail() {
       setPhoneAlertDefault(enabled);
       setMutedArea(undefined);
     } catch {
-      setAlertSettingError('Phone alert setting could not be saved. Try again.');
+      setAlertSettingError('Notification setting could not be saved. Try again.');
     } finally {
       setSavingAlertSetting(false);
     }
@@ -88,17 +89,25 @@ function AreaDetail() {
       return;
     }
     Alert.alert(
-      'Turn off phone alerts?',
-      'Always applies to this device. You’ll still see warnings in the app.',
+      'Mute the shared coverage notification?',
+      'Mute it for the next walk in this area or for all walks on this device.',
       [
         { text: 'Cancel', style: 'cancel' },
         { text: 'For this walk', onPress: () => setMutedArea(id) },
-        { text: 'Always', onPress: () => void savePhoneAlertDefault(false) },
+        { text: 'All walks on this device', onPress: () => void savePhoneAlertDefault(false) },
       ],
     );
   }
   async function start() {
-    if (!session || !origin || !area || starting || savingAlertSetting || (gpsDebug && !recordGps))
+    if (
+      !session ||
+      !origin ||
+      !area ||
+      result.loading ||
+      starting ||
+      savingAlertSetting ||
+      (gpsDebug && !recordGps)
+    )
       return;
     setStarting(true);
     setStartError('');
@@ -127,17 +136,12 @@ function AreaDetail() {
     <View style={{ flex: 1 }}>
       <Screen scrollEnabled={!touching}>
         <Stack.Screen options={{ title: area?.name ?? 'Area' }} />
-        {result.loading && <Loading />}
+        {result.loading && !result.data && <Loading />}
         <Notice error>{result.error || mutation.error || startError || error}</Notice>
         {result.data && !area && <Notice>This area is unavailable.</Notice>}
         {area && (
           <>
-            {result.data?.offline && (
-              <Notice>
-                Offline · Saved area. Access and shared coverage last checked{' '}
-                {new Date(area.fetchedAt).toLocaleString()}.
-              </Notice>
-            )}
+            {result.data?.offline && <Notice>Offline · Showing the saved map and coverage.</Notice>}
             {area.graph && mapReady ? (
               <>
                 <RoadwayMap
@@ -147,12 +151,17 @@ function AreaDetail() {
                   height={Math.max(220, Math.min(560, window.height * 0.55))}
                 />
                 <Text selectable style={styles.detail}>
-                  {area.graph.name} · {area.graph.requiredChunkCount} required sections. Not
-                  delivery completion.
+                  {area.sharedLengthM >= area.graph.requiredLengthM - 0.01
+                    ? 'Coverage complete for this area.'
+                    : `${formatRoadDistance(area.graph.requiredLengthM - area.sharedLengthM)} of road left to cover.`}
+                </Text>
+                <Text selectable style={styles.detail}>
+                  Coverage last checked {new Date(area.fetchedAt).toLocaleString()}.
                 </Text>
                 {canStart && !active && (
                   <Action
                     secondary
+                    icon="preferences"
                     title={preferences ? 'Hide walk preferences' : 'Walk preferences'}
                     onPress={() => setPreferences(!preferences)}
                   />
@@ -162,22 +171,15 @@ function AreaDetail() {
                     style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.space.md }}
                   >
                     <View style={{ flex: 1 }}>
-                      <Text style={styles.text}>Phone alert for shared coverage</Text>
+                      <Text style={styles.text}>Shared coverage notification</Text>
                       <Text style={styles.detail}>
-                        {phoneAlertDefault === undefined
-                          ? 'Reading alert setting…'
-                          : phoneAlertDefault === null
-                            ? 'Off for this walk unless you turn it on.'
-                            : !phoneAlertDefault
-                              ? 'Off for all walks on this device.'
-                              : mutedForWalk
-                                ? 'Off for this walk only.'
-                                : 'On unless you turn it off. In-app warnings always appear.'}
+                        Get a phone notification if the area was already covered when you started,
+                        or if you walk a road that was already marked.
                       </Text>
                     </View>
                     <Switch
-                      accessibilityLabel="Phone alert for shared coverage"
-                      accessibilityHint="Turning this off does not hide the in-app warning."
+                      accessibilityLabel="Shared coverage notification"
+                      accessibilityHint="Notifies you when your walk overlaps roads already marked as covered."
                       disabled={starting || savingAlertSetting || phoneAlertDefault === undefined}
                       style={{ minHeight: tokens.target.native }}
                       value={!!phoneAlertDefault && !mutedForWalk}
@@ -212,6 +214,9 @@ function AreaDetail() {
                     </Pressable>
                   </View>
                 )}
+                <Notice>
+                  {mutedForWalk ? 'Notification muted for the next walk in this area.' : undefined}
+                </Notice>
                 <Notice error>{alertSettingError}</Notice>
               </>
             ) : (
@@ -223,8 +228,9 @@ function AreaDetail() {
             {!canStart && area.isCreator && (
               <Action
                 secondary
+                icon="join"
                 title="Join this area as walker"
-                disabled={mutation.busy || result.data?.offline}
+                disabled={mutation.busy || result.loading || result.data?.offline}
                 onPress={() => {
                   void mutation.run(async (api) => {
                     const invite = await api.createInvite.mutate({ id: area.id });
@@ -238,8 +244,18 @@ function AreaDetail() {
         )}
         <Action
           secondary
-          title={area && !result.data?.packet ? 'Download map' : 'Refresh area'}
-          disabled={result.loading || starting}
+          icon={area && !mapReady ? 'download' : 'refresh'}
+          title={
+            result.loading
+              ? area && !mapReady
+                ? 'Downloading map…'
+                : 'Checking for updates…'
+              : area && !mapReady
+                ? 'Download map'
+                : 'Check for map and coverage updates'
+          }
+          busy={result.loading}
+          disabled={starting}
           onPress={result.reload}
         />
       </Screen>
@@ -256,12 +272,15 @@ function AreaDetail() {
           }}
         >
           <Action
+            icon="start"
+            busy={starting}
             title={starting ? 'Starting…' : gpsDebug ? 'Start test walk' : 'Start walk'}
             disabled={
               starting ||
               savingAlertSetting ||
               !!active ||
               !status ||
+              result.loading ||
               !!error ||
               !canStart ||
               (gpsDebug && !recordGps)

@@ -7,7 +7,7 @@ import { useLocalWalks } from '@/hooks/use-local-walks';
 import { useArea } from '@/hooks/use-area';
 import { RoadwayMap } from '@/components/roadway-map';
 import { Action, Notice } from '@/components/ui';
-import { SavedWalks } from '@/components/saved-walks';
+import { openSavedWalk } from '@/components/saved-walk-card';
 import { tracking } from '@/tracking';
 import { styles, tokens } from '@/theme';
 export default function WalkRoute() {
@@ -61,7 +61,7 @@ export default function WalkRoute() {
           <Text selectable style={[styles.heading, { fontVariant: ['tabular-nums'] }]}>
             {walk && progress
               ? progress.confirmedLengthM.toFixed(0) + ' m confirmed locally'
-              : 'Open your signed-in area to view private local progress.'}
+              : 'Walk coverage is unavailable.'}
           </Text>
         )}
         <Notice error>{error || local.error}</Notice>
@@ -85,6 +85,7 @@ export default function WalkRoute() {
         )}
         {progress?.tailState === 'pending' && progress.finalizationFailed && (
           <Action
+            icon="refresh"
             title="Retry final save"
             disabled={retrying}
             onPress={() => {
@@ -102,16 +103,20 @@ export default function WalkRoute() {
         {walk && progress?.tailState === 'abstained' && (
           <Notice>Final analysis abstained; confirmed sections were retained.</Notice>
         )}
-        {walk && <SavedWalks only={walk.localId} />}
+        {walk?.payload && (
+          <Action
+            icon="map"
+            title="Review saved walk"
+            onPress={() => openSavedWalk(walk.localId)}
+          />
+        )}
         {walk?.state === 'shared' && (
           <Notice>Shared coverage updated · Server receipt saved</Notice>
         )}
-        {!walk && (
-          <Notice>
-            This local walk is not associated with a signed-in area. No shared coverage upload.
-          </Notice>
+        {!walk && <Notice>There’s no saved walk to upload for this account.</Notice>}
+        {!active && (
+          <Action secondary icon="map" title="Areas" onPress={() => router.replace('/')} />
         )}
-        {!active && <Action secondary title="Areas" onPress={() => router.replace('/')} />}
       </View>
     </ScrollView>
   );

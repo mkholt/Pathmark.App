@@ -42,9 +42,11 @@ export function useLocalWalks() {
       };
     }, [owner, revision, origin]),
   );
+  const current = state && state.owner === owner && state.origin === origin ? state : undefined;
   return {
-    walks: state && state.owner === owner && state.origin === origin ? state.walks : [],
-    error: state && state.owner === owner && state.origin === origin ? state.error : '',
+    walks: current?.walks ?? [],
+    error: current?.error ?? '',
+    loading: !!owner && !!origin && !current,
     reload: () => setRevision((n) => n + 1),
   };
 }

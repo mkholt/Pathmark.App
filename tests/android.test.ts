@@ -45,13 +45,16 @@ test('Diagnostics save quality/state only; raw positions are not persisted', () 
   assert.doesNotMatch(source, /latitude|longitude|idToken|googleSubject|googleEmail/);
   assert.doesNotMatch(read('apps/mobile/src/tracking-model.ts'), /latitude|longitude/);
 });
-test('Google probe still uses maintained library/minimal scopes without identity logging', () => {
-  const source = read('apps/mobile/src/google-compatibility.ts');
-  assert.match(source, /offlineAccess: false/);
-  assert.doesNotMatch(source, /scopes:/);
-  assert.match(source, /GoogleSignin.configure\(\{ webClientId, offlineAccess: false \}\)/);
-  assert.match(source, /GoogleSignin.signOut/);
-  assert.doesNotMatch(source, /console\.|getTokens\(|fetch\(|revokeAccess\(/);
+test('Android authentication uses the maintained Google SDK without the standalone sign-in test', () => {
+  const session = read('apps/mobile/src/api/session.tsx');
+  assert.match(session, /@react-native-google-signin\/google-signin/);
+  assert.match(session, /GoogleSignin\.configure\(\{ webClientId: clientId \}\)/);
+  assert.match(session, /GoogleSignin\.signIn\(\)/);
+  assert.match(session, /GoogleSignin\.signOut\(\)/);
+  assert.doesNotMatch(session, /scopes:|console\.|revokeAccess\(/);
+  assert.doesNotMatch(read('apps/mobile/app/_layout.tsx'), /google-test/);
+  assert.doesNotMatch(read('apps/mobile/app/debugging.tsx'), /Google compatibility|google-test/);
+  assert.ok(!existsSync(new URL('../apps/mobile/app/google-test.tsx', import.meta.url)));
 });
 test('Release validation enforces expected certificate, embedded JS and maintained SDK services', () => {
   const source = read('tools/android/verify-apk.ps1');
@@ -104,13 +107,12 @@ test('Expo persisted location jobs require the boot permission without adding ap
   );
 });
 
-test('Google diagnostic report has an Expo Clipboard copy button with confirmation', () => {
-  const source = read('apps/mobile/app/google-test.tsx');
+test('Sign-in support can still copy the report from a real sign-in attempt', () => {
+  const source = read('apps/mobile/app/sign-in-diagnostics.tsx');
   assert.match(source, /from 'expo-clipboard'/);
-  assert.match(source, /Copy diagnostic report/);
-  assert.match(source, /Clipboard.setStringAsync\(report\)/);
-  assert.match(source, /Diagnostic report copied/);
-  assert.match(source, /disabled=\{busy \|\| copying\}/);
+  assert.match(source, /Clipboard\.setStringAsync/);
+  assert.match(source, /Report copied/);
+  assert.doesNotMatch(source, /GoogleSignin|runGoogleProbe/);
 });
 
 test('Expo background adapter calls local matching without importer, map or network dependencies', () => {

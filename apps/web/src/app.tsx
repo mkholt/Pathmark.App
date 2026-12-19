@@ -214,10 +214,9 @@ function Privacy({ site }: { site: Site }) {
           memory. These are functional authentication cookies, not advertising cookies.
         </p>
         <p>
-          The separate Android Google compatibility test reports only classified outcomes and public
-          configuration/version details. It excludes account identity, token contents and raw
-          provider messages. Copying diagnostics is explicit and places the report in your device
-          clipboard.
+          Android can show a report from your most recent sign-in attempt. It excludes account
+          details, tokens, the server address and raw provider messages. Copy the report to your
+          device clipboard if you want to share it for support. Nothing is sent automatically.
         </p>
         <p>
           Pathmark does not sell Google user data or use it for advertising or unrelated purposes.

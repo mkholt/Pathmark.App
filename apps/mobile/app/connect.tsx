@@ -49,6 +49,7 @@ function ConnectionForm({ suggested }: { suggested: string }) {
         <Field label="Server address" value={address} onChangeText={setAddress} maxLength={300} />
         <Notice error>{error}</Notice>
         <Action
+          icon="link"
           title={saving ? 'Saving…' : 'Use this server'}
           disabled={saving || !address.trim()}
           onPress={() => void save()}
@@ -56,6 +57,7 @@ function ConnectionForm({ suggested }: { suggested: string }) {
       </View>
       <Action
         secondary
+        icon="folder"
         title="Private recordings"
         onPress={() => router.push('/private-recordings')}
       />

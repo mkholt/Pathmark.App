@@ -82,6 +82,10 @@ export class Store {
       CREATE INDEX IF NOT EXISTS manual_coverage_map ON manual_coverage(map_id,graph_id);
       CREATE TABLE IF NOT EXISTS deleted_maps(map_id TEXT PRIMARY KEY REFERENCES maps(id));`);
   }
+  accountEmail(id: string): string | null {
+    const row = this.db.prepare('SELECT email FROM accounts WHERE id=?').get(id);
+    return row ? String(row.email) : null;
+  }
   registerGraph(value: MapPacket, catalog = false) {
     const packet = validateMapPacket(value),
       id = packet.descriptor.id;

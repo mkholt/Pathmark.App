@@ -337,3 +337,34 @@ test('bulk sharing skips walk-specific tRPC rejections but stops on session and 
     f.db.close();
   }
 });
+
+test('discard removes only the original owner/server’s pending walk and finalization cannot revive it', async () => {
+  const f = await fixture();
+  const first = new ParticipantStore(f.adapter, 'https://first.example.invalid');
+  const second = new ParticipantStore(f.adapter, 'https://second.example.invalid');
+  const id = f.status.sessionId;
+  try {
+    await first.begin('alice', area, id, f.status.startedAtMs);
+    assert.equal(await first.discard('alice', id), false, 'cannot discard a collecting walk');
+    await first.observe(f.status, f.progress);
+    assert.equal(await first.discard('bob', id), false);
+    assert.equal(await second.discard('alice', id), false);
+    assert.equal((await first.walks('alice'))[0].state, 'pending');
+    assert.equal(await first.discard('alice', id), true);
+    await first.observe(f.status, f.progress);
+    assert.deepEqual(await first.walks('alice'), []);
+    assert.equal(await first.discard('alice', id), false);
+
+    await first.begin('alice', area, id, f.status.startedAtMs);
+    await first.observe(f.status, f.progress);
+    await first.acknowledge('alice', id, {
+      id: 'receipt',
+      receivedAt: 'synthetic',
+      confirmedLengthM: 30,
+    });
+    assert.equal(await first.discard('alice', id), false, 'uploaded walks cannot be discarded');
+    assert.equal((await first.walks('alice'))[0].state, 'shared');
+  } finally {
+    f.db.close();
+  }
+});

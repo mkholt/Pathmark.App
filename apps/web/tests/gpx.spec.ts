@@ -120,7 +120,7 @@ test('GPX stays local and coverage is shared only after review, with a stable re
   await share.click();
   await expect(dialog.getByRole('alert')).toContainText('The request failed');
   await share.click();
-  await expect(dialog.getByRole('status')).toContainText('Shared coverage updated');
+  await expect(dialog.getByRole('status', { name: 'Shared coverage updated' })).toBeVisible();
   expect(submissions).toHaveLength(2);
   expect(submissions[0]).toEqual({
     mapId: map.id,

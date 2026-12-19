@@ -68,7 +68,7 @@ export function mobileError(error: unknown) {
       case 400:
         return 'Check the details and try again.';
       case 409:
-        return 'The map or walk data differs from the server. Keep the local walk and refresh the area.';
+        return 'The map or walk data differs from the server. Keep the saved walk and check the area for updates.';
       case 429:
         return 'Too many requests. Wait a minute and try again.';
     }

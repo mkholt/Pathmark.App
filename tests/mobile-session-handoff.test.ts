@@ -12,6 +12,7 @@ import {
 const account: Session = {
   id: 'synthetic-account',
   name: 'Synthetic',
+  email: 'synthetic@example.invalid',
   isAdmin: false,
   csrfToken: '',
 };

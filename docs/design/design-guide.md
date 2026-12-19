@@ -102,12 +102,14 @@ Maps describe **roadway alignments visited**, not houses, postboxes, deliveries 
 | Confirmed sections from this walk | Green, solid          | This walk · confirmed locally, unless acknowledged by server |
 | Other covered roadway             | Gray, solid           | Shared coverage, with sync status                            |
 | Context path                      | Gray, dashed          | Context · not a target                                       |
-| Selected section                  | Blue emphasis or halo | Selected; preserve its coverage state in the detail          |
+| Selected road segment             | Blue emphasis or halo | Selected; preserve its coverage state in the detail          |
 
 In area setup, draw exclusions as unfilled holes with dashed blue outlines. Preview only eligible roadway spans in amber; excluded spans may appear as context.
 
 Use a contrasting road casing/halo and a text legend. Selection changes inspection, never coverage. Color is not enough: provide road lists, counts or section details. Do not show tentative matches as confirmed coverage.
 
+
+On mobile, a tap highlights the reviewed road segment and opens a dismissible map popover with its name, length and coverage. Use a labeled icon button for the map key and keep attribution in the map, with credit in the key when only the saved geometry is shown. Area cards may use a boundary silhouette without a basemap; it does not show coverage and should not use map-status colors.
 
 OpenFreeMap is the online basemap default. Keep OpenFreeMap, OpenMapTiles and OpenStreetMap attribution and provider disclosure visible. Basemap failure must not block collection, matching or Stop. Label synthetic maps and previews; never present them as real results.
 
@@ -116,8 +118,8 @@ OpenFreeMap is the online basemap default. Keep OpenFreeMap, OpenMapTiles and Op
 | State                                 | Copy rule                                                         |
 | ------------------------------------- | ----------------------------------------------------------------- |
 | Local save succeeded                  | “Saved on this device”                                            |
-| Awaiting server acknowledgment        | “Sharing pending”; never “Shared”                                 |
-| Server accepted coverage              | “Shared coverage updated”                                         |
+| Awaiting server acknowledgment        | “Not yet uploaded” or “Sharing pending”; never “Shared”                                 |
+| Server accepted coverage              | “Uploaded” or “Shared coverage updated”                                         |
 | Network unavailable                   | “Offline”; name the affected action, not a blanket app failure    |
 | Collection stopped, final save failed | “Collection stopped. Final save needs a retry.”                   |
 | Stop outcome unknown                  | Do not say “Stopped”; show the actual failure and recovery action |
