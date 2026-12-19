@@ -129,7 +129,9 @@ test('server and Android releases are independently dispatched and publish only 
     const runNumberNote =
       target === 'server' ? ' (server workflow run number $GITHUB_RUN_NUMBER)' : '';
     assert.ok(
-      publish.includes(`--notes "Built from $GITHUB_SHA by Actions run $GITHUB_RUN_ID${runNumberNote}."`),
+      publish.includes(
+        `--notes "Built from $GITHUB_SHA by Actions run $GITHUB_RUN_ID${runNumberNote}."`,
+      ),
     );
     assert.deepEqual(
       [...publish.matchAll(/^ {12}(builds\/[^\s]+)(?: \\)?$/gm)].map(([, path]) => path),
