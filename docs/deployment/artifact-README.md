@@ -56,10 +56,11 @@ For the managed systemd service, download `tools/deployment/update-server.sh` fr
 repository and follow `docs/deployment/systemd-service.md`. The script is not in this archive.
 Run `bash update-server.sh update update-server` to refresh a copy that supports self-update
 without deploying a release.
-Use `latest` to stage and activate the newest published server release with both the archive
-and checksum. Use `stage RUN_ID` to extract a specific `pathmark-server-<run ID>` release
-without stopping the service, and `activate RUN_ID` to switch to it later. The updater does not
-create or rotate database backups. You do not need to run setup for a routine update; systemd
+Use `latest` to stage and activate the newest published run-number server release with
+both the archive and checksum. Use `stage RELEASE_NUMBER` to extract a specific release
+without stopping the service, and `activate RELEASE_NUMBER` to switch to it later. Use
+the numeric suffix of its `pathmark-server-<run number>` tag. The updater does not create
+or rotate database backups. You do not need to run setup for a routine update; systemd
 runs the new release’s launcher.
 
 For a manual update, stop the service and back up SQLite. Extract to a new release directory,

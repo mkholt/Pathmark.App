@@ -84,18 +84,18 @@ const serverWorkflow = releaseWorkflow('build-server.yml');
 const androidWorkflow = releaseWorkflow('build-artifacts.yml');
 
 test('server and Android releases are independently dispatched and publish only their own assets', () => {
-  for (const [target, workflow, tag, latest, paths] of [
+  for (const [target, workflow, title, latest, paths] of [
     [
       'server',
       serverWorkflow,
-      'pathmark-server-$GITHUB_RUN_ID',
+      'Server archive',
       true,
       ['builds/pathmark-server.tar.gz', 'builds/pathmark-server-SHA256SUMS.txt'],
     ],
     [
       'android',
       androidWorkflow,
-      'pathmark-android-$GITHUB_RUN_NUMBER',
+      'Android APK',
       false,
       [
         'builds/android/pathmark-release.apk',
@@ -121,9 +121,17 @@ test('server and Android releases are independently dispatched and publish only 
     assert.doesNotMatch(workflow, /actions\/upload-artifact@/);
     const publish = workflow.slice(workflow.lastIndexOf('      - name:'));
     assert.match(publish, /GH_TOKEN: \$\{\{ github.token \}\}/);
-    assert.ok(publish.includes(`gh release create "${tag}"`));
+    assert.ok(publish.includes(`gh release create "pathmark-${target}-$GITHUB_RUN_NUMBER"`));
     assert.ok(
       publish.includes(`--repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest=${latest}`),
+    );
+    assert.ok(publish.includes(`--title "${title} $GITHUB_RUN_NUMBER"`));
+    const runNumberNote =
+      target === 'server' ? ' (server workflow run number $GITHUB_RUN_NUMBER)' : '';
+    assert.ok(
+      publish.includes(
+        `--notes "Built from $GITHUB_SHA by Actions run $GITHUB_RUN_ID${runNumberNote}."`,
+      ),
     );
     assert.deepEqual(
       [...publish.matchAll(/^ {12}(builds\/[^\s]+)(?: \\)?$/gm)].map(([, path]) => path),

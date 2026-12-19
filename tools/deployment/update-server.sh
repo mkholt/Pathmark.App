@@ -5,11 +5,13 @@ set -euo pipefail
 usage() {
   cat <<'HELP'
 Usage:
-  bash update-server.sh RUN_ID                Stage and activate
-  bash update-server.sh latest                Stage and activate the latest published server release
-  bash update-server.sh stage RUN_ID          Download, verify and extract only
-  bash update-server.sh activate RUN_ID       Activate a staged release
-  bash update-server.sh update update-server  Fetch a fresh copy of this script
+  bash update-server.sh RELEASE_NUMBER          Stage and activate
+  bash update-server.sh latest                  Stage and activate the latest published server release
+  bash update-server.sh stage RELEASE_NUMBER     Download, verify and extract only
+  bash update-server.sh activate RELEASE_NUMBER  Activate a staged release
+  bash update-server.sh update update-server     Fetch a fresh copy of this script
+
+RELEASE_NUMBER is the server workflow run number shown in the release tag.
 HELP
 }
 
@@ -22,13 +24,13 @@ case ${1:-} in
   stage|activate) action=$1; shift ;;
   latest) action=latest ;;
 esac
-run_id=${1:-}
+release_number=${1:-}
 expected_arg='^[1-9][0-9]*$'
 case $action in
   latest) expected_arg='^latest$' ;;
   self-update) expected_arg='^update-server$' ;;
 esac
-if [[ $# -ne 1 || ! $run_id =~ $expected_arg ]]; then
+if [[ $# -ne 1 || ! $release_number =~ $expected_arg ]]; then
   usage >&2
   exit 2
 fi
@@ -63,35 +65,39 @@ if [[ $action == self-update ]]; then
   exit 0
 fi
 
-find_latest_run() {
+# The release notes distinguish run-number tags from other tags with the same numeric form.
+run_number_release='select(.tag_name | test("^pathmark-server-[1-9][0-9]*$"))
+  | (.tag_name | ltrimstr("pathmark-server-")) as $number
+  | select((.body // "") | contains("(server workflow run number " + $number + ")."))'
+
+find_latest_release_number() {
   local latest tag
   # The repo-wide Latest can point to a different product. Sort by publication time across all pages.
-  latest=$(gh api --hostname github.com --paginate "repos/$repo/releases?per_page=100" --jq '
-    .[] | select(.draft == false and .prerelease == false and .published_at != null)
-    | select(.tag_name | test("^pathmark-server-[1-9][0-9]*$"))
+  latest=$(gh api --hostname github.com --paginate "repos/$repo/releases?per_page=100" --jq ".[] | $run_number_release"'
+    | select(.draft == false and .prerelease == false and .published_at != null)
     | select(.assets | any(.name == "pathmark-server.tar.gz" and .state == "uploaded"))
     | select(.assets | any(.name == "pathmark-server-SHA256SUMS.txt" and .state == "uploaded"))
     | [.published_at, .tag_name] | @tsv
   ' | LC_ALL=C sort -r | sed -n '1p') ||
     die 'Could not list server releases. Check GitHub CLI access to the repository.'
-  [[ -n $latest ]] || die 'No published server release has both download files. Run Build server archive and try again.'
+  [[ -n $latest ]] || die 'No published run-number server release has both download files. Run Build server archive and try again.'
   tag=${latest#*$'\t'}
   [[ $tag =~ ^pathmark-server-([1-9][0-9]*)$ ]] || die 'GitHub returned an invalid server release tag.'
   printf '%s\n' "${BASH_REMATCH[1]}"
 }
 
-if [[ $action == latest ]]; then run_id=$(find_latest_run); fi
-release_tag=pathmark-server-$run_id
+if [[ $action == latest ]]; then release_number=$(find_latest_release_number); fi
+release_tag=pathmark-server-$release_number
 root=/opt/pathmark
 releases=$root/releases
 current=$root/current
-release=$releases/pathmark-$run_id
+release=$releases/pathmark-$release_number
 service=pathmark.service
 config=/etc/pathmark/server.env
 database=/var/lib/pathmark/pathmark.sqlite
 archive=pathmark-server.tar.gz
 checksum=pathmark-server-SHA256SUMS.txt
-marker=.pathmark-staged
+marker=.pathmark-staged-run-number
 
 work= release_stage= link_stage= restart_previous=0
 cleanup() {
@@ -150,7 +156,12 @@ JS
 }
 
 download_archive() {
-  local digest filename
+  local digest filename matched_tag
+  if [[ $action != latest ]]; then
+    matched_tag=$(gh api --hostname github.com "repos/$repo/releases/tags/$release_tag" \
+      --jq "$run_number_release | .tag_name") || die "Could not look up server release $release_tag."
+    [[ $matched_tag == "$release_tag" ]] || die "Server release $release_tag does not use a workflow run number."
+  fi
   printf 'Downloading server release %s.\n' "$release_tag"
   gh release download "$release_tag" --repo "github.com/$repo" --dir "$work" \
     --pattern "$archive" --pattern "$checksum" || die "Could not download server release $release_tag."
@@ -188,7 +199,7 @@ stage_release() {
 validate_staged_release() {
   local entry owner mode
   [[ -d $release && ! -L $release && -f $release/$marker && ! -L $release/$marker ]] ||
-    die "No staged release for run $run_id. Run stage first."
+    die "No staged release for $release_tag. Run stage first."
   for entry in "$release" "$release/$marker"; do
     read -r owner mode <<< "$(stat -c '%u %a' -- "$entry")"
     [[ $owner == 0 && $mode =~ ^[0-7]{3,4}$ ]] && (( (8#$mode & 022) == 0 )) ||
@@ -318,8 +329,8 @@ trap 'exit 143' TERM
 
 if [[ $action != activate ]]; then stage_release; fi
 if [[ $action == stage ]]; then
-  printf 'Staged release %s at %s. The running service was not changed.\n' "$run_id" "$release"
-  printf 'When ready, run: bash update-server.sh activate %s\n' "$run_id"
+  printf 'Staged release %s at %s. The running service was not changed.\n' "$release_number" "$release"
+  printf 'When ready, run: bash update-server.sh activate %s\n' "$release_number"
   exit 0
 fi
 
@@ -330,4 +341,4 @@ prepare_activation
 stop_service
 switch_release
 wait_for_health
-printf 'Pathmark is healthy on release %s.\n' "$run_id"
+printf 'Pathmark is healthy on release %s.\n' "$release_number"
