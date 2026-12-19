@@ -359,7 +359,6 @@ export function BoundaryMap({
         })),
     };
     const draw = () => {
-      if (!instance.getSource('area-boundary') && !instance.isStyleLoaded()) return;
       for (const [id, data] of [
         ['area-boundary', boundary],
         ['area-outlines', outlines],
@@ -430,8 +429,9 @@ export function BoundaryMap({
           },
         });
     };
-    draw();
+    // The style can accept overlays at style.load, before its tiles and sprites finish loading.
     instance.on('style.load', draw);
+    if (instance.getSource('area-boundary') || instance.isStyleLoaded()) draw();
     return () => {
       instance.off('style.load', draw);
     };
