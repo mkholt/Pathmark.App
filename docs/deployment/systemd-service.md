@@ -55,7 +55,7 @@ On the first update from an archive with build-time settings, the updater copies
 origin and Geofabrik region when available, then asks for missing settings before stopping the
 service. It saves the result to `/etc/pathmark/server.env` without changing existing values or the
 SQLite path. Later updates reuse that file without prompting. If a migration is interrupted, the release stays
-staged; run `activate RUN_ID` to retry. For unattended migration, provide any
+staged; run `activate RELEASE_NUMBER` to retry. For unattended migration, provide any
 missing values as `PATHMARK_WEB_ORIGIN`, `PATHMARK_OPERATOR_NAME`, `PATHMARK_CONTACT_EMAIL` and, if
 missing, `PATHMARK_OSM_IMPORT_REGION` in the updater’s environment. The updater stops before
 service downtime if the region is missing or invalid.
@@ -90,28 +90,28 @@ This command replaces only the script, without `sudo`, deploying a release or re
 It needs write access to the script’s directory. Review the new copy before running it. If your
 copy does not recognize the command yet, download it once using the instructions above.
 
-`latest` stages and activates the most recently published `pathmark-server-<run ID>` release
-with both the server archive and its checksum. It ignores Android releases, drafts and
-prereleases. If there is no eligible release yet, run **Build server archive** before updating.
-To select a specific server release, run `bash update-server.sh RUN_ID` using the numeric
-suffix of its release tag. The updated script does not download old Actions artifacts, but
-already-staged releases can still be activated by run ID.
+`latest` stages and activates the most recently published run-number server release with
+both the server archive and its checksum. It ignores Android releases, drafts and prereleases.
+If there is no eligible release yet, run **Build server archive** before updating.
+To select a specific server release, run `bash update-server.sh RELEASE_NUMBER` using the numeric
+suffix of its `pathmark-server-<run number>` tag. The updater does not stage or activate
+older run-ID releases or download old Actions artifacts.
 
 To prepare something before switching, split the update into two commands. For example, when
 upgrading from a PBF-only release, make sure the old region is in the host file, then build the
 road index from the installed fresh PBF between them:
 
 ```sh
-bash update-server.sh stage RUN_ID &&
+bash update-server.sh stage RELEASE_NUMBER &&
   sudo systemd-run --wait --collect --uid=pathmark --gid=pathmark \
     --property=EnvironmentFile=/etc/pathmark/server.env \
-    /usr/bin/node /opt/pathmark/releases/pathmark-RUN_ID/release.mjs refresh-osm --systemd --index-only
+    /usr/bin/node /opt/pathmark/releases/pathmark-RELEASE_NUMBER/release.mjs refresh-osm --systemd --index-only
 ```
 
 After the build reports `Published regional road index`, activate the release:
 
 ```sh
-bash update-server.sh activate RUN_ID
+bash update-server.sh activate RELEASE_NUMBER
 ```
 
 `stage` downloads, verifies and extracts the release without touching the running service, the

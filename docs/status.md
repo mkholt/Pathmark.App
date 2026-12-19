@@ -55,8 +55,9 @@ This register separates implemented software from deployment and field acceptanc
   geometry before publishing it. No live road-data endpoint is used. The full index build
   and import on the target host still need a smoke test and timing measurements.
 - Builds: local native builds or GitHub Releases for the server archive and signed APK; no EAS dependency.
-  Both workflows remain manual. The updater selects the latest published server release with both
-  download files and verifies the checksum before staging.
+  Both workflows remain manual and use their own run numbers in release tags and titles.
+  The updater uses only run-number releases, selects `latest` by publication time and verifies
+  the checksum before staging.
   The server archive carries public production settings and provides one-time host setup for the
   database path. Private runtime settings stay off artifacts.
 

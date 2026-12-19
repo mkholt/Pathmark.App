@@ -72,18 +72,28 @@ if [[ $1 == -v ]]; then exit 0; fi
 exec "$@"`,
       gh: `
 if [[ $1 == api ]]; then
-  [[ $# == 7 && $2 == --hostname && $3 == github.com && $4 == --paginate &&
-     $5 == 'repos/example-owner/pathmark/releases?per_page=100' && $6 == --jq ]] || exit 1
-  [[ $7 == *'.draft == false and .prerelease == false and .published_at != null'* &&
-     $7 == *'test("^pathmark-server-[1-9][0-9]*$")'* &&
-     $7 == *'.name == "pathmark-server.tar.gz" and .state == "uploaded"'* &&
-     $7 == *'.name == "pathmark-server-SHA256SUMS.txt" and .state == "uploaded"'* ]] || exit 1
-  # Mock gh's filtered TSV, in API order (not publication order).
-  case $MODE in
-    no-release) ;;
-    lookup-failed) exit 1 ;;
-    *) printf '%s\\t%s\\n' 2026-12-14T17:00:00Z pathmark-server-3 2026-12-16T17:00:00Z pathmark-server-4 ;;
-  esac
+  [[ $2 == --hostname && $3 == github.com ]] || exit 1
+  filter="\${@: -1}"
+  [[ $filter == *'test("^pathmark-server-[1-9][0-9]*$")'* &&
+     $filter == *'(.tag_name | ltrimstr("pathmark-server-")) as $number'* &&
+     $filter == *'contains("(server workflow run number " + $number + ").")'* ]] || exit 1
+  if [[ $4 == --paginate ]]; then
+    [[ $# == 7 && $5 == 'repos/example-owner/pathmark/releases?per_page=100' && $6 == --jq ]] || exit 1
+    [[ $filter == *'.draft == false and .prerelease == false and .published_at != null'* &&
+       $filter == *'.name == "pathmark-server.tar.gz" and .state == "uploaded"'* &&
+       $filter == *'.name == "pathmark-server-SHA256SUMS.txt" and .state == "uploaded"'* ]] || exit 1
+    # Mock gh's filtered TSV, in API order (not publication order).
+    case $MODE in
+      legacy-only|no-release) ;;
+      lookup-failed) exit 1 ;;
+      *) printf '%s\\t%s\\n' 2026-12-14T17:00:00Z pathmark-server-3 2026-12-16T17:00:00Z pathmark-server-4 ;;
+    esac
+  else
+    [[ $# == 6 && $4 =~ ^repos/example-owner/pathmark/releases/tags/(pathmark-server-[1-9][0-9]*)$ &&
+       $5 == --jq && $filter == *'| .tag_name' ]] || exit 1
+    tag="\${BASH_REMATCH[1]}"
+    if [[ $tag != pathmark-server-12345678901 ]]; then echo "$tag"; fi
+  fi
   exit 0
 fi
 [[ $MODE != no-download && $# == 11 && $1 == release && $2 == download &&
@@ -155,9 +165,15 @@ fi`,
     ]) {
       assert.equal(runArgs(args).status, 2);
     }
-    const unavailable = runArgs(['latest'], 'no-release');
-    assert.equal(unavailable.status, 1);
-    assert.match(unavailable.stderr, /No published server release has both download files/);
+    for (const mode of ['no-release', 'legacy-only']) {
+      const unavailable = runArgs(['latest'], mode);
+      assert.equal(unavailable.status, 1);
+      assert.match(unavailable.stderr, /No published run-number server release/);
+    }
+    const legacy = run(12345678901, 'no-download', 'stage');
+    assert.equal(legacy.status, 1);
+    assert.match(legacy.stderr, /does not use a workflow run number/);
+    assert.doesNotMatch(legacy.stdout, /Downloading/);
     const lookupFailed = runArgs(['latest'], 'lookup-failed');
     assert.equal(lookupFailed.status, 1);
     assert.match(lookupFailed.stderr, /Could not list server releases/);
@@ -173,13 +189,19 @@ fi`,
     assert.equal(await readlink(current), old);
     await assert.rejects(stat(join(host, 'events')), { code: 'ENOENT' });
 
+    const oldStage = join(root, 'releases', 'pathmark-12345678901');
+    await mkdir(oldStage);
+    await writeFile(join(oldStage, '.pathmark-staged'), '', { mode: 0o444 });
+    assert.match(run(12345678901, 'no-download', 'activate').stderr, /No staged release/);
+    await rm(oldStage, { recursive: true });
+
     const missing = run(2, 'no-download', 'activate');
     assert.notEqual(missing.status, 0);
     assert.match(missing.stderr, /No staged release/);
     const staged = run(2, 'healthy', 'stage');
     assert.equal(staged.status, 0, staged.stderr);
     const readyRelease = join(root, 'releases', 'pathmark-2');
-    const marker = join(readyRelease, '.pathmark-staged');
+    const marker = join(readyRelease, '.pathmark-staged-run-number');
     assert.match(staged.stdout, /The running service was not changed/);
     assert.equal(await readlink(current), old);
     assert.equal((await stat(marker)).mode & 0o777, 0o444);

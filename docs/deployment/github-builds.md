@@ -107,8 +107,12 @@ or console credentials are needed in Actions.
 2. Select **Run workflow**, choose the default branch, then start the run. Each workflow uses
    only its own build settings. To build both, start both workflows separately.
 3. After the run succeeds, open the repository’s **Releases** page and download the files directly:
-   - `pathmark-server-<run ID>`: `pathmark-server.tar.gz` and `pathmark-server-SHA256SUMS.txt`.
+   - `pathmark-server-<run number>`: `pathmark-server.tar.gz` and `pathmark-server-SHA256SUMS.txt`.
    - `pathmark-android-<run number>`: `pathmark-release.apk`, `SHA256SUMS.txt` and `build-info.json`.
+
+Older server releases keep the run ID in their tags. New release tags and titles use the
+number from their own workflow. Release notes still record the run ID. Keep the server
+workflow run number in the server release notes so the updater can identify the release.
 
 Releases follow the repository’s visibility and do not expire on the old 14-day Actions artifact
 schedule. Use the private distribution repository for builds that should not be public. Publishing

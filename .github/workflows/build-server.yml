@@ -66,9 +66,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "pathmark-server-$GITHUB_RUN_ID" \
+          gh release create "pathmark-server-$GITHUB_RUN_NUMBER" \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest=true \
-            --title "Server archive $GITHUB_RUN_ID" \
-            --notes "Built from $GITHUB_SHA by Actions run $GITHUB_RUN_ID." \
+            --title "Server archive $GITHUB_RUN_NUMBER" \
+            --notes "Built from $GITHUB_SHA by Actions run $GITHUB_RUN_ID (server workflow run number $GITHUB_RUN_NUMBER)." \
             builds/pathmark-server.tar.gz \
             builds/pathmark-server-SHA256SUMS.txt
