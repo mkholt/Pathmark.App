@@ -1,7 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { pressedRoadPieceId } from '../apps/mobile/src/maps/road-piece-press.ts';
+import {
+  pressedRoadPieceId,
+  queryPressedRoadPiece,
+  ROADWAY_PIECES_LAYER_ID,
+} from '../apps/mobile/src/maps/road-piece-press.ts';
 import { validateRoadwayOverlay } from '../packages/maps/src/overlay.ts';
 const overlay = validateRoadwayOverlay(
   JSON.parse(
@@ -65,32 +69,44 @@ test('unreviewed, malformed and conflicting IDs never become selection or covera
     first,
   );
 });
-test('source press stops bubbling so map background feedback cannot clear a valid selection', () => {
-  const source = readFileSync(
-    new URL('../apps/mobile/src/components/roadway-map.tsx', import.meta.url),
-    'utf8',
-  );
-  assert.match(source, /event\.stopPropagation\(\)/);
-  assert.match(
-    source,
-    /pressedRoadPieceId\([\s\S]*event.nativeEvent.features,[\s\S]*overlay,[\s\S]*event.nativeEvent.lngLat/,
-  );
-  assert.match(source, /No reviewed road piece at this tap/);
-  assert.doesNotMatch(source, /typeof f.id === 'number'/);
-});
-
-test('expanded native touch area selects the nearest returned piece, not draw-order first', () => {
+test('road selection queries only visible reviewed lines within the expanded touch box', async () => {
   const a = overlay.pieces.features[0],
     b = overlay.pieces.features.find((piece) => piece.properties.edgeId !== a.properties.edgeId)!;
   const tap = b.geometry.coordinates[0];
-  assert.equal(
-    pressedRoadPieceId([{ id: String(a.id) }, { id: String(b.id) }], overlay, tap),
-    b.properties.chunkId,
+  const selected = await queryPressedRoadPiece(
+    async (bounds, options) => {
+      assert.deepEqual(bounds, [
+        [64, 164],
+        [136, 236],
+      ]);
+      assert.deepEqual(options, { layers: [ROADWAY_PIECES_LAYER_ID] });
+      return [{ id: String(a.id) }, { id: String(b.id) }];
+    },
+    [100, 200],
+    tap,
+    overlay,
   );
-  assert.equal(pressedRoadPieceId([], overlay, tap), null);
+  assert.equal(selected, b.properties.chunkId);
+  assert.equal(await queryPressedRoadPiece(async () => [], [100, 200], tap, overlay), null);
+  for (const point of [null, [1], { x: 1, y: 2 }, [Infinity, 2], ['1', 2]]) {
+    assert.equal(
+      await queryPressedRoadPiece(
+        () => assert.fail('Malformed tap must not query native'),
+        point,
+        tap,
+        overlay,
+      ),
+      null,
+    );
+  }
+});
+
+test('map-level query avoids source feature events and the selection halo stays mounted', () => {
   const source = readFileSync(
     new URL('../apps/mobile/src/components/roadway-map.tsx', import.meta.url),
     'utf8',
   );
-  assert.match(source, /hitbox=\{\{ top: 36, right: 36, bottom: 36, left: 36 \}\}/);
+  assert.doesNotMatch(source, /event.stopPropagation|hitbox=|selectedId !== null/);
+  assert.match(source, /view\.queryRenderedFeatures\(bounds, options\)/);
+  assert.match(source, /id="pathmark-selection-halo"[\s\S]*?filter=\{.*selectedId \?\? 0.*\}/);
 });

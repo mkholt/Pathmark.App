@@ -1,6 +1,33 @@
 import { project } from '../../../../packages/graph-codec/src/geometry.ts';
 import type { Point } from '../../../../packages/graph-codec/src/types.ts';
 import type { RoadwayOverlay } from '../../../../packages/maps/src/overlay.ts';
+export const ROADWAY_PIECES_LAYER_ID = 'pathmark-road-pieces';
+const hitRadius = 36;
+
+type Position = [number, number];
+function isPosition(value: unknown): value is Position {
+  return Array.isArray(value) && value.length === 2 && value.every(Number.isFinite);
+}
+
+/** Query the visible reviewed lines only, not the basemap, context, or selection highlight. */
+export async function queryPressedRoadPiece(
+  query: (bounds: [Position, Position], options: { layers: string[] }) => Promise<unknown>,
+  point: unknown,
+  lngLat: unknown,
+  overlay: RoadwayOverlay,
+): Promise<number | null> {
+  if (!isPosition(point)) return null;
+  const [x, y] = point;
+  const features = await query(
+    [
+      [x - hitRadius, y - hitRadius],
+      [x + hitRadius, y + hitRadius],
+    ],
+    { layers: [ROADWAY_PIECES_LAYER_ID] },
+  );
+  return pressedRoadPieceId(features, overlay, isPosition(lngLat) ? lngLat : undefined);
+}
+
 function chunkId(value: unknown): number | null {
   const id =
     typeof value === 'number'
