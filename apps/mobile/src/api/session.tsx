@@ -317,6 +317,7 @@ export function useResource<T>(load: (api: MobileApi, signal: AbortSignal) => Pr
   const { api } = useSession();
   const [state, setState] = useState<{
     api: MobileApi;
+    load: typeof load;
     data?: T;
     error?: string;
     loading: boolean;
@@ -327,19 +328,24 @@ export function useResource<T>(load: (api: MobileApi, signal: AbortSignal) => Pr
       void revision; // Refresh invalidation while this route is focused.
       if (!api) return;
       const controller = new AbortController();
-      setState({ api, loading: true });
+      setState((previous) => ({
+        api,
+        load,
+        loading: true,
+        data: previous?.api === api && previous.load === load ? previous.data : undefined,
+      }));
       void load(api, controller.signal)
         .then((data) => {
-          if (!controller.signal.aborted) setState({ api, data, loading: false });
+          if (!controller.signal.aborted) setState({ api, load, data, loading: false });
         })
         .catch((cause) => {
           if (!controller.signal.aborted)
-            setState({ api, error: mobileError(cause), loading: false });
+            setState({ api, load, error: mobileError(cause), loading: false });
         });
       return () => controller.abort();
     }, [api, load, revision]),
   );
-  const current = api && state?.api === api ? state : undefined;
+  const current = api && state?.api === api && state.load === load ? state : undefined;
   return {
     data: current?.data,
     error: current?.error,

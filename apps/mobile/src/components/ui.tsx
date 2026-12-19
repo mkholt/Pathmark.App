@@ -14,6 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
 import roadmark from '@pathmark/brand/roadmark.svg';
 import { styles, tokens } from '@/theme';
+import { Icon, type IconName } from '@/components/icon';
 import { useSession } from '@/api/session';
 
 export function Screen({
@@ -48,23 +49,32 @@ export function Action({
   disabled = false,
   secondary = false,
   danger = false,
+  icon,
+  busy = false,
 }: {
   title: string;
   onPress: () => void;
   disabled?: boolean;
   secondary?: boolean;
   danger?: boolean;
+  icon?: IconName;
+  busy?: boolean;
 }) {
   const color = danger ? tokens.color.danger : tokens.color.primary;
+  const foreground = secondary ? color : tokens.color.surface;
+  const inactive = disabled || busy;
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityState={{ disabled }}
-      disabled={disabled}
+      accessibilityLabel={title}
+      accessibilityState={{ disabled: inactive, busy }}
+      disabled={inactive}
       onPress={onPress}
       style={({ pressed }) => ({
         minHeight: tokens.target.native,
         padding: tokens.space.md,
+        flexDirection: 'row',
+        gap: tokens.space.sm,
         alignItems: 'center',
         justifyContent: 'center',
         borderRadius: tokens.radius.control,
@@ -72,18 +82,54 @@ export function Action({
         borderWidth: 1,
         borderColor: color,
         backgroundColor: secondary ? tokens.color.surface : color,
-        opacity: disabled ? 0.5 : pressed ? 0.8 : 1,
+        opacity: disabled && !busy ? 0.5 : pressed ? 0.8 : 1,
       })}
     >
+      {busy ? (
+        <ActivityIndicator color={foreground} />
+      ) : (
+        icon && <Icon name={icon} color={foreground} />
+      )}
       <Text
+        accessibilityLiveRegion="polite"
         style={{
+          flexShrink: 1,
           fontSize: tokens.type.body.size,
           fontWeight: '600',
-          color: secondary ? color : tokens.color.surface,
+          color: foreground,
         }}
       >
         {title}
       </Text>
+    </Pressable>
+  );
+}
+export function IconButton({
+  label,
+  icon,
+  onPress,
+}: {
+  label: string;
+  icon: IconName;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={({ pressed }) => ({
+        minWidth: tokens.target.native,
+        minHeight: tokens.target.native,
+        alignItems: 'center',
+        justifyContent: 'center',
+        borderWidth: 1,
+        borderColor: tokens.color.muted,
+        borderRadius: tokens.radius.control,
+        backgroundColor: pressed ? tokens.color.surfaceSubtle : tokens.color.surface,
+      })}
+    >
+      <Icon name={icon} color={tokens.color.primary} />
     </Pressable>
   );
 }
@@ -137,7 +183,7 @@ export function ConnectionLoading() {
       {setupError ? (
         <>
           <Notice error>{setupError}</Notice>
-          <Action title="Try again" onPress={() => void loadConnection()} />
+          <Action icon="refresh" title="Try again" onPress={() => void loadConnection()} />
         </>
       ) : (
         <Loading />
@@ -152,7 +198,11 @@ export function PrivateScreen({ children }: { children: ReactNode }) {
   if (!siteOrigin)
     return (
       <Screen>
-        <Action title="Connect to Pathmark" onPress={() => router.replace('/connect')} />
+        <Action
+          icon="link"
+          title="Connect to Pathmark"
+          onPress={() => router.replace('/connect')}
+        />
       </Screen>
     );
   if (auth.session && auth.api) return children;
@@ -179,12 +229,14 @@ export function PrivateScreen({ children }: { children: ReactNode }) {
         {auth.signInReport && (
           <Action
             secondary
+            icon="help"
             title="Sign-in diagnostics"
             onPress={() => router.push('/sign-in-diagnostics')}
           />
         )}
         <Action
           secondary
+          icon="privacy"
           title="Privacy"
           disabled={!siteOrigin}
           onPress={() => {
@@ -193,6 +245,7 @@ export function PrivateScreen({ children }: { children: ReactNode }) {
         />
         <Action
           secondary
+          icon="terms"
           title="Use and limitations"
           disabled={!siteOrigin}
           onPress={() => {
@@ -201,6 +254,7 @@ export function PrivateScreen({ children }: { children: ReactNode }) {
         />
         <Action
           secondary
+          icon="trash"
           title="Reset server address"
           disabled={auth.loading}
           onPress={() =>

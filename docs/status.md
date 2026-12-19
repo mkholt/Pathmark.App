@@ -27,6 +27,8 @@ This register separates implemented software from deployment and field acceptanc
   and saves the address before Google sign-in; APK builds no longer require it. Pending walks are scoped
   to server and account without adopting unbound legacy records. Real Android camera-to-browser-to-app
   handoff, address persistence across restart and live sign-in remain to be verified on a signed build.
+- Android sign-in: the standalone Google compatibility test was removed after the normal sign-in
+  flow was confirmed by the user. This does not close the broader AUTH-01 release checks.
 - Android sign-in diagnostics: the sign-in screen exposes a copyable, in-memory report of the latest
   interactive attempt, separating Google setup/token acquisition, API transport/verification, and
   local saves. It shows whether the app has an active session, offers **Open Areas** when signed
@@ -36,12 +38,23 @@ This register separates implemented software from deployment and field acceptanc
   callable tRPC client in one state object so React does not mistake the client for a state updater.
 - Android private recordings: the Areas footer and the recordings screen account for the bottom
   system bar. Verify access with gesture and three-button navigation under UX-01.
-- Android roadway inspection: taps use a bounded map query for visible reviewed road pieces instead
-  of a source press event, and update the filter on a stable selection layer. Selection does not change
-  coverage. Re-test road and background taps on a signed APK in online and overlay-only modes under UX-01.
+- Android area and walk review: area cards use cached, normalized boundary silhouettes in the list
+  response, with no per-card tile or map-bundle requests. Opening an area saves its preview for offline
+  use. **Check for map and coverage updates** rechecks access and shared coverage and downloads a map
+  only if the area’s current version is not cached. The account screen shows the signed-in email.
+- Android roadway inspection: taps query visible reviewed geometry and highlight its graph edge, not
+  the whole OSM way. The map popover shows road name, length, and coverage; the map key opens in a
+  native modal. Online attribution stays in the map; the local fallback keeps its source credit in
+  the key. Verify rendering, taps, Android Back, TalkBack and large text on a signed APK under UX-01.
+  December 19, 2026: Android bundle export passed; native lint and device checks were not completed
+  in this Linux workspace, which lacks the Android toolchain.
 - Matching: conservative rolling HMM on immutable graph/policy/settings identities; confirmed roadway intervals/IDs only.
-- Sharing: finalized original-owner outbox, explicit submission and durably stored server receipts. Walk-specific
-  rejections do not block other eligible submissions. There is no raw GPS endpoint.
+- Sharing: finalized walks on the device open for review before an explicit upload. They use the
+  original graph and confirmed IDs only, and can be discarded while pending, even offline, by the
+  original account on the original server. Discard removes the saved outbox entry, not already
+  uploaded coverage, the tracking lifecycle, or separately opted-in private GPS recordings. Server
+  receipts remain durable; there is no raw GPS endpoint. No persisted identifiers have changed.
+  Verify review and discard offline, then successful and rejected uploads on a signed APK under SHARE-01.
 - Web GPX reporting: Maps can match timestamped GPX tracks in the browser and share confirmed roadway IDs
   after explicit review. Files and raw coordinates are not sent to the backend. This does not establish field accuracy.
 - Manual coverage: walkers and admins can search by road name and select required roadway sections in the browser Maps workspace. Road search uses names saved with the reviewed map. Maps without saved road names still support map and section-list selection.

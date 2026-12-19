@@ -76,6 +76,7 @@ export function GpsRecordings() {
           </Text>
           <View style={{ flexDirection: 'row', gap: 10 }}>
             <Action
+              icon="share"
               title="Export GPS"
               disabled={busy || !recording.sealed}
               onPress={() => {
@@ -83,6 +84,7 @@ export function GpsRecordings() {
               }}
             />
             <Action
+              icon="trash"
               title="Delete GPS"
               danger
               disabled={busy || !recording.sealed}
@@ -108,6 +110,7 @@ export function GpsRecordings() {
       ))}
       {recordings.length >= limit && limit < 10000 && (
         <Action
+          icon="folder"
           title="Show older recordings"
           disabled={busy}
           onPress={() => setLimit(Math.min(10000, limit + 20))}

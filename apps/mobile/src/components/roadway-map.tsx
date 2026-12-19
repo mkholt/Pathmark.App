@@ -1,13 +1,12 @@
-import { Image } from 'expo-image';
-import locateFixed from '@/maps/locate-fixed.svg';
-import { Action } from '@/components/ui';
+import { Action, IconButton, Notice } from '@/components/ui';
 import { productPiecePaint } from '@/maps/product-paint';
 import { graphContextLines } from '@/maps/context-lines';
 import type { MapPacket } from '@pathmark/maps';
-import { tokens } from '@/theme';
+import { styles, tokens } from '@/theme';
 import type { LocalProgress } from '@/matching/local-progress';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { AppState, Linking, Pressable, ScrollView, Text, View } from 'react-native';
+import { AppState, Linking, Modal, ScrollView, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   Camera,
   Map,
@@ -19,8 +18,10 @@ import {
 import { OPENFREEMAP_STYLE, BLANK_MAP_STYLE, BASEMAP_ATTRIBUTION } from '@pathmark/map-config';
 import { queryPressedRoadPiece, ROADWAY_PIECES_LAYER_ID } from '@/maps/road-piece-press';
 import { mapGestureKeepsPageLocked } from '@/maps/map-gesture';
+import { formatRoadDistance, roadSegment, segmentCoverage } from '@/maps/road-segment';
 export function RoadwayMap({
   progress,
+  saved = false,
   onInteractionChange,
   sharedIds = [],
   height = 420,
@@ -29,7 +30,8 @@ export function RoadwayMap({
   fill = false,
   followLocation = false,
 }: {
-  progress?: LocalProgress | null;
+  progress?: Pick<LocalProgress, 'graphFingerprint' | 'confirmedChunkIds'> | null;
+  saved?: boolean;
   sharedIds?: readonly number[];
   height?: number;
   packet: MapPacket | null;
@@ -52,7 +54,7 @@ export function RoadwayMap({
       graph: '',
       id: null,
     }),
-    [tapMessage, setTapMessage] = useState('Tap a colored road piece to inspect it.');
+    [tapMessage, setTapMessage] = useState('');
   useEffect(() => {
     const listener = AppState.addEventListener('change', (state) => {
       if (state !== 'active') onInteractionChange?.(false);
@@ -102,7 +104,23 @@ export function RoadwayMap({
     setSelection({ graph: overlay?.graphFingerprint ?? '', id });
   const compatible = progress?.graphFingerprint === overlay?.graphFingerprint;
   const confirmed = compatible ? (progress?.confirmedChunkIds ?? []) : [];
-  const selected = overlay?.pieces.features.find((f) => f.id === selectedId);
+  const selected = useMemo(
+    () =>
+      overlay && selectedId !== null
+        ? roadSegment(
+            overlay.pieces.features.map((feature) => feature.properties),
+            selectedId,
+          )
+        : null,
+    [overlay, selectedId],
+  );
+  const overlayCredit = BASEMAP_ATTRIBUTION[2];
+  const coverage = selected ? segmentCoverage(selected.pieces, confirmed, sharedIds) : '';
+  function dismissSelection() {
+    tapRevision.current++;
+    setSelectedId(null);
+    setTapMessage('');
+  }
   async function inspectAt(point: unknown, lngLat: unknown) {
     const view = map.current;
     if (!view || !overlay || !loaded) return;
@@ -116,11 +134,7 @@ export function RoadwayMap({
       );
       if (revision !== tapRevision.current) return;
       setSelectedId(id);
-      setTapMessage(
-        id === null
-          ? 'No reviewed road at this tap. Tap a colored roadway.'
-          : 'Road piece selected.',
-      );
+      setTapMessage('');
     } catch {
       if (revision !== tapRevision.current) return;
       setSelectedId(null);
@@ -135,12 +149,7 @@ export function RoadwayMap({
     setLoaded(false);
     setMapError('');
   }
-  if (!overlay || !context)
-    return (
-      <Text selectable>
-        Open the area online to download its map. Stop remains available independently.
-      </Text>
-    );
+  if (!overlay || !context) return <Text selectable>Map unavailable.</Text>;
   return (
     <>
       <View
@@ -150,25 +159,19 @@ export function RoadwayMap({
           borderCurve: 'continuous',
           overflow: 'hidden',
         }}
-        accessibilityLabel="Roadway alignments: remaining, this walk confirmed locally, and last fetched shared coverage"
-        collapsable={false}
-        onStartShouldSetResponderCapture={() => {
-          onInteractionChange?.(true);
-          // Do not claim the responder: MapLibre must retain pan, pinch and press handling.
-          return false;
-        }}
-        onTouchStart={() => onInteractionChange?.(true)}
-        onTouchEnd={(event) =>
-          onInteractionChange?.(mapGestureKeepsPageLocked(event.nativeEvent.touches.length))
-        }
-        onTouchCancel={(event) =>
-          onInteractionChange?.(mapGestureKeepsPageLocked(event.nativeEvent.touches.length))
-        }
       >
         <View
           style={{ flex: 1 }}
           collapsable={false}
+          onTouchStart={() => onInteractionChange?.(true)}
+          onTouchEnd={(event) =>
+            onInteractionChange?.(mapGestureKeepsPageLocked(event.nativeEvent.touches.length))
+          }
+          onTouchCancel={(event) =>
+            onInteractionChange?.(mapGestureKeepsPageLocked(event.nativeEvent.touches.length))
+          }
           onStartShouldSetResponderCapture={() => {
+            onInteractionChange?.(true);
             // Observe the touch without stealing MapLibre's gesture responder. Its Android
             // region events also flag developer animations as user interaction.
             pauseFollowing();
@@ -177,6 +180,9 @@ export function RoadwayMap({
         >
           <Map
             ref={map}
+            androidView="texture"
+            attribution={online}
+            attributionPosition={{ bottom: 8, left: 8 }}
             key={
               (overlay?.graphFingerprint ?? 'none') +
               ':' +
@@ -200,7 +206,9 @@ export function RoadwayMap({
               setOnline(false);
               setLoaded(false);
               setMapError(
-                'Basemap/style loading failed. Use overlay-only mode; tracking is unaffected.',
+                online
+                  ? 'Basemap unavailable. Walk coverage is still shown.'
+                  : 'The road map could not be displayed.',
               );
             }}
             onDidFinishLoadingStyle={() => setLoaded(true)}
@@ -250,7 +258,7 @@ export function RoadwayMap({
                   <Layer
                     id="pathmark-selection-halo"
                     type="line"
-                    filter={['==', ['get', 'chunkId'], selectedId ?? 0]}
+                    filter={['==', ['get', 'edgeId'], selected?.edgeId ?? 0]}
                     paint={{ 'line-color': tokens.map.selection, 'line-width': 14 }}
                   />
                   <Layer
@@ -289,137 +297,169 @@ export function RoadwayMap({
             )}
           </Map>
         </View>
-        {showKey && (
-          <ScrollView
+        <View style={{ position: 'absolute', top: tokens.space.sm, left: tokens.space.sm }}>
+          <IconButton label="Open map key" icon="key" onPress={() => setShowKey(true)} />
+        </View>
+        {followLocation && !following && (
+          <View style={{ position: 'absolute', right: tokens.space.sm, bottom: tokens.space.sm }}>
+            <IconButton
+              label="Recenter and follow your location"
+              icon="locate"
+              onPress={resumeFollowing}
+            />
+          </View>
+        )}
+        {selected && (
+          <View
             style={{
               position: 'absolute',
+              bottom: tokens.target.native + tokens.space.sm,
               left: tokens.space.sm,
-              bottom: tokens.target.native + tokens.space.lg,
               right: tokens.space.sm,
-              maxHeight: '70%',
-              padding: tokens.space.md,
-              gap: tokens.space.sm,
+              maxHeight: '55%',
               backgroundColor: tokens.color.surface,
+              borderRadius: tokens.radius.card,
+              flexDirection: 'row',
+              alignItems: 'flex-start',
+              padding: tokens.space.sm,
+              gap: tokens.space.sm,
             }}
           >
-            <Text selectable>
-              Amber · Remaining; green · This walk confirmed locally; gray · Shared coverage (last
-              fetched); dashed gray · Context, not a target; blue halo · Selected. Outlined dot ·
-              Your location.
-            </Text>
-            <Text selectable>
-              {online
-                ? 'OpenFreeMap online basemap. OpenFreeMap receives map requests only, not GPS fixes.'
-                : 'Overlay only · No basemap requests.'}
-            </Text>
-            <Action
-              secondary
-              title={online ? 'Use overlay only' : 'Retry OpenFreeMap basemap'}
-              onPress={() => changeMode(!online)}
-            />
-          </ScrollView>
+            <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: tokens.space.xs }}>
+              <Text selectable accessibilityRole="header" style={styles.heading}>
+                {selected.name}
+              </Text>
+              <Text selectable accessibilityLiveRegion="polite" style={styles.text}>
+                {formatRoadDistance(selected.lengthM)} ·{' '}
+                {saved && coverage === 'Not yet covered' ? 'Not covered on this walk' : coverage}
+              </Text>
+            </ScrollView>
+            <IconButton label="Close road details" icon="close" onPress={dismissSelection} />
+          </View>
         )}
-        <Pressable
-          accessibilityRole="button"
-          accessibilityState={{ expanded: showKey }}
-          onPress={() => setShowKey((open) => !open)}
+      </View>
+      <Modal
+        visible={showKey}
+        animationType="fade"
+        transparent
+        onRequestClose={() => setShowKey(false)}
+      >
+        <SafeAreaView
           style={{
-            position: 'absolute',
-            left: tokens.space.sm,
-            bottom: tokens.space.sm,
-            backgroundColor: tokens.color.surface,
-            borderColor: tokens.color.muted,
-            borderWidth: 1,
-            borderRadius: tokens.radius.control,
-            paddingHorizontal: tokens.space.md,
-            minHeight: tokens.target.native,
+            flex: 1,
             justifyContent: 'center',
+            padding: tokens.space.lg,
+            backgroundColor: '#0008',
           }}
         >
-          <Text style={{ color: tokens.color.primary }}>
-            {showKey ? 'Hide map key' : 'Map key'}
-          </Text>
-        </Pressable>
-        {followLocation && !following && (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Recenter and follow your location"
-            onPress={resumeFollowing}
-            style={{
-              position: 'absolute',
-              right: tokens.space.sm,
-              bottom: tokens.space.sm,
-              minWidth: tokens.target.native,
-              minHeight: tokens.target.native,
-              alignItems: 'center',
-              justifyContent: 'center',
-              backgroundColor: tokens.color.surface,
-              borderColor: tokens.color.muted,
-              borderWidth: 1,
-              borderRadius: tokens.radius.control,
-            }}
+          <View
+            accessibilityViewIsModal
+            style={[
+              styles.card,
+              { width: '100%', maxWidth: 450, maxHeight: '95%', alignSelf: 'center' },
+            ]}
           >
-            <Image
-              source={locateFixed}
-              style={{ width: 24, height: 24 }}
-              tintColor={tokens.color.primary}
-            />
-          </Pressable>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.space.sm }}>
+              <Text accessibilityRole="header" style={[styles.heading, { flex: 1 }]}>
+                Map key
+              </Text>
+              <IconButton label="Close map key" icon="close" onPress={() => setShowKey(false)} />
+            </View>
+            <ScrollView
+              style={{ flexGrow: 0, flexShrink: 1 }}
+              contentContainerStyle={{ gap: tokens.space.sm }}
+            >
+              <KeyItem color={tokens.map.remaining}>
+                {saved ? 'Not covered on this walk' : 'Roads still to cover'}
+              </KeyItem>
+              {!saved && (
+                <KeyItem color={tokens.map.coveredOther}>Shared coverage at last check</KeyItem>
+              )}
+              {progress && <KeyItem color={tokens.map.currentWalk}>Covered on this walk</KeyItem>}
+              <KeyItem color={tokens.map.context} dashed>
+                Other roads and paths (not counted)
+              </KeyItem>
+              <KeyItem color={tokens.map.selection}>Selected road segment</KeyItem>
+              {followLocation && (
+                <KeyItem color={tokens.color.primary} dot>
+                  Your location
+                </KeyItem>
+              )}
+              <Text selectable style={styles.detail}>
+                {online
+                  ? 'Basemap by OpenFreeMap. GPS fixes aren’t sent to OpenFreeMap.'
+                  : 'OpenFreeMap basemap is unavailable. The saved road map is shown instead.'}
+              </Text>
+              {!online && overlay.source.license === 'ODbL-1.0' && (
+                <Text
+                  accessibilityRole="link"
+                  style={[
+                    styles.text,
+                    { textDecorationLine: 'underline', paddingVertical: tokens.space.sm },
+                  ]}
+                  onPress={() =>
+                    void Linking.openURL(overlayCredit.url).catch(() =>
+                      setMapError('Could not open map credits.'),
+                    )
+                  }
+                >
+                  {overlayCredit.label}
+                </Text>
+              )}
+              {!online && (
+                <Action
+                  secondary
+                  icon="refresh"
+                  title="Retry basemap"
+                  onPress={() => {
+                    changeMode(true);
+                    setShowKey(false);
+                  }}
+                />
+              )}
+            </ScrollView>
+          </View>
+        </SafeAreaView>
+      </Modal>
+      <Notice>{mapError || tapMessage || (!loaded && online ? 'Loading map…' : undefined)}</Notice>
+      {progress && !compatible && <Notice>Walk coverage is unavailable for this map.</Notice>}
+    </>
+  );
+}
+
+function KeyItem({
+  color,
+  children,
+  dashed,
+  dot,
+}: {
+  color: string;
+  children: string;
+  dashed?: boolean;
+  dot?: boolean;
+}) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.space.md }}>
+      <View
+        style={{
+          width: 24,
+          flexDirection: 'row',
+          gap: 3,
+          justifyContent: 'center',
+          alignItems: 'center',
+        }}
+      >
+        {dot ? (
+          <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: color }} />
+        ) : dashed ? (
+          [0, 1, 2].map((dash) => (
+            <View key={dash} style={{ width: 6, height: 3, backgroundColor: color }} />
+          ))
+        ) : (
+          <View style={{ width: 24, height: 4, backgroundColor: color }} />
         )}
       </View>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: tokens.space.sm }}>
-        {BASEMAP_ATTRIBUTION.map((item) => (
-          <Text
-            key={item.label}
-            selectable
-            accessibilityRole="link"
-            style={{
-              fontSize: tokens.type.caption.size,
-              textDecorationLine: 'underline',
-              minHeight: tokens.target.native,
-              minWidth: tokens.target.native,
-              paddingVertical: tokens.space.sm,
-            }}
-            onPress={() => {
-              void Linking.openURL(item.url).catch(() =>
-                setMapError('Could not open attribution link.'),
-              );
-            }}
-          >
-            {item.label}
-          </Text>
-        ))}
-      </View>
-      {!!mapError && (
-        <Text selectable accessibilityLiveRegion="polite">
-          {mapError}
-        </Text>
-      )}
-      {progress && !compatible && (
-        <Text selectable>
-          Progress graph does not match this overlay; no progress colors are shown.
-        </Text>
-      )}
-      {(selected || showKey) && (
-        <Text selectable>
-          {selected
-            ? 'Piece ' +
-              selected.id +
-              ' • ' +
-              selected.properties.lengthM.toFixed(2) +
-              ' m • OSM way ' +
-              selected.properties.osmWayId +
-              (selected.properties.terminalAt
-                ? ' • terminal ' + selected.properties.terminalAt
-                : '') +
-              (confirmed.includes(selected.properties.chunkId)
-                ? ' • confirmed locally'
-                : sharedIds.includes(selected.properties.chunkId)
-                  ? ' • shared coverage (last fetched)'
-                  : ' • remaining')
-            : tapMessage}
-        </Text>
-      )}
-    </>
+      <Text style={[styles.text, { flex: 1 }]}>{children}</Text>
+    </View>
   );
 }

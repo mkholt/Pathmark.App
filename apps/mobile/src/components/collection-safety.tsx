@@ -163,6 +163,7 @@ export function CollectionSafety({ children }: { children: ReactNode }) {
                 {!onWalk && (
                   <Action
                     secondary
+                    icon="walk"
                     title="Open active walk"
                     onPress={() => router.navigate('/walk')}
                   />
@@ -170,6 +171,7 @@ export function CollectionSafety({ children }: { children: ReactNode }) {
               </View>
               <Action
                 danger
+                icon="stop"
                 title={busy ? 'Stopping…' : 'Stop'}
                 disabled={busy}
                 onPress={() => void stop()}
@@ -194,6 +196,7 @@ export function CollectionSafety({ children }: { children: ReactNode }) {
               </Text>
               <Action
                 secondary
+                icon="close"
                 title="Dismiss warning"
                 onPress={() => {
                   const walkId = binding?.id;
@@ -211,7 +214,7 @@ export function CollectionSafety({ children }: { children: ReactNode }) {
             </ScrollView>
           )}
           {!active && !error && !stopError && (
-            <Action secondary title="Dismiss" onPress={() => setMessage('')} />
+            <Action secondary icon="close" title="Dismiss" onPress={() => setMessage('')} />
           )}
         </View>
       ) : null}

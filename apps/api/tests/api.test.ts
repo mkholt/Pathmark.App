@@ -625,3 +625,24 @@ test('map managers export aggregate coverage by version and delete only the targ
     f.store.close();
   }
 });
+
+test('session email is scoped to the signed-in account; list previews are opt-in and map-scoped', async () => {
+  const f = fixture();
+  try {
+    assert.equal((await f.a.getSession()).email, 'synthetic-alice@example.invalid');
+    assert.equal((await f.b.getSession()).email, 'synthetic-bob@example.invalid');
+    await assert.rejects(
+      appRouter.createCaller(f.context(null)).getSession(),
+      isCode('UNAUTHORIZED'),
+    );
+    const map = await f.a.createMap({ name: 'Preview area', graphId: samplePacket.descriptor.id });
+    assert.equal((await f.a.listMaps())[0].preview, undefined);
+    const [listed] = await f.a.listMaps({ includePreviews: true });
+    assert.equal(listed.id, map.id);
+    assert.match(listed.preview ?? '', /^M[\d,LMZ]+Z$/);
+    assert.equal((await f.a.getArea({ id: map.id })).preview, listed.preview);
+    assert.deepEqual(await f.b.listMaps({ includePreviews: true }), []);
+  } finally {
+    f.store.close();
+  }
+});

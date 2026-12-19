@@ -1,4 +1,4 @@
-import { safeProviderCode } from '../google-check.ts';
+import { safeProviderCode } from './provider-error-code.ts';
 
 export type SignInStage =
   | 'configuration'

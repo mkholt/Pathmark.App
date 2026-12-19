@@ -46,19 +46,32 @@ export async function startArea(
     recordGps,
   );
 }
-export async function sharePending(
-  origin: string,
-  owner: string,
-  api: MobileApi,
-  localId?: string,
-) {
-  const store = await participantStore(origin);
-  return shareForOwner(
-    store,
-    owner,
-    () => api.getSession.query(),
-    (payload) => api.submitCoverage.mutate(payload),
-    localId,
-    walkShareRejection,
+// Serialize local outbox changes across screens so a pending walk cannot be removed while
+// its upload is being acknowledged. Stop and collection use a separate lifecycle.
+const outboxUpdates = new Map<string, Promise<unknown>>();
+function updateOutbox<T>(origin: string, owner: string, update: () => Promise<T>) {
+  const key = JSON.stringify([origin, owner]);
+  const previous = outboxUpdates.get(key) ?? Promise.resolve();
+  const next = previous.catch(() => undefined).then(update);
+  outboxUpdates.set(key, next);
+  return next.finally(() => {
+    if (outboxUpdates.get(key) === next) outboxUpdates.delete(key);
+  });
+}
+export function discardPending(origin: string, owner: string, localId: string) {
+  return updateOutbox(origin, owner, async () =>
+    (await participantStore(origin)).discard(owner, localId),
+  );
+}
+export function sharePending(origin: string, owner: string, api: MobileApi, localId: string) {
+  return updateOutbox(origin, owner, async () =>
+    shareForOwner(
+      await participantStore(origin),
+      owner,
+      () => api.getSession.query(),
+      (payload) => api.submitCoverage.mutate(payload),
+      localId,
+      walkShareRejection,
+    ),
   );
 }

@@ -24,26 +24,39 @@ export default function AccountRoute() {
         <Text selectable style={styles.heading}>
           {auth.session?.name || 'Pathmark'}
         </Text>
+        {!!auth.session?.email && (
+          <Text selectable style={styles.text}>
+            {auth.session.email}
+          </Text>
+        )}
         {auth.session && (
           <Text style={styles.detail}>{auth.session.isAdmin ? 'Admin' : 'Member'}</Text>
         )}
         <Notice error>{auth.error}</Notice>
         <Action
           secondary
-          title={busy ? 'Signing out…' : 'Sign out / retry provider sign-out'}
+          icon="signOut"
+          title={busy ? 'Signing out…' : 'Sign out'}
+          busy={busy}
           disabled={busy || auth.loading}
           onPress={() => {
             void signOut();
           }}
         />
         <Notice>
-          Sign-out clears private account screens. Local collection and private test recordings stay
-          on this device; use Stop and the private recording controls separately.
+          Signing out doesn’t stop an active walk. Saved walks stay on this device and are available
+          when you sign back in with the same account.
         </Notice>
       </View>
-      <Action secondary title="Debugging" onPress={() => router.push('/debugging')} />
       <Action
         secondary
+        icon="debug"
+        title="Device support"
+        onPress={() => router.push('/debugging')}
+      />
+      <Action
+        secondary
+        icon="privacy"
         title="Privacy"
         disabled={!siteOrigin}
         onPress={() => {
@@ -52,6 +65,7 @@ export default function AccountRoute() {
       />
       <Action
         secondary
+        icon="terms"
         title="Use and limitations"
         disabled={!siteOrigin}
         onPress={() => {

@@ -6,7 +6,8 @@ import type { LocalProgress } from './matching/local-progress.ts';
 
 type Inputs = inferRouterInputs<AppRouter>;
 type Outputs = inferRouterOutputs<AppRouter>;
-export type CachedArea = Outputs['getArea'];
+export type CachedArea = Omit<Outputs['getArea'], 'preview'> &
+  Partial<Pick<Outputs['getArea'], 'preview'>>;
 export type Submission = Inputs['submitCoverage'];
 export type LocalAreaWalk = {
   localId: string;
@@ -158,6 +159,14 @@ export class ParticipantStore {
     );
     return row ? (JSON.parse(row.body) as LocalAreaWalk[]) : [];
   }
+  async discard(owner: string, localId: string) {
+    const result = await this.db.runAsync(
+      "DELETE FROM participant_walks WHERE owner=? AND local_id=? AND state='pending'",
+      this.owner(owner),
+      localId,
+    );
+    return result.changes === 1;
+  }
   async acknowledge(owner: string, localId: string, receipt: Outputs['submitCoverage']) {
     await this.db.runAsync(
       "UPDATE participant_walks SET state='shared',receipt=? WHERE owner=? AND local_id=? AND state='pending'",
@@ -195,7 +204,7 @@ export type WalkShareRejections = Partial<Record<string, WalkShareRejection>>;
 export async function shareForOwner(
   store: Pick<ParticipantStore, 'walks' | 'acknowledge'>,
   owner: string,
-  getSession: () => Promise<Outputs['getSession']>,
+  getSession: () => Promise<Pick<Outputs['getSession'], 'id'>>,
   submit: (payload: Submission) => Promise<Outputs['submitCoverage']>,
   localId?: string,
   classifyRejection: (error: unknown) => WalkShareRejection | undefined = () => undefined,

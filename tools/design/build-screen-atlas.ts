@@ -179,7 +179,7 @@ const mobile = [
       'Choose a reviewed area for your own adult test walk.',
       'Confirm each recording before Start.',
     ],
-    actions: ['Record a GPS trace', 'Private recordings', 'Google compatibility'],
+    actions: ['Record a GPS trace', 'Private recordings'],
   },
   {
     title: 'Private recordings',
@@ -191,14 +191,6 @@ const mobile = [
       'Explicit export contains sensitive location data. No automatic upload.',
     ],
     actions: ['Export GPS', 'Delete GPS'],
-  },
-  {
-    title: 'Google compatibility',
-    route: '/google-test',
-    source: 'app/google-test.tsx',
-    state: 'Diagnostics · no account identity/token content',
-    lines: ['Public client / SDK configuration', 'Classified outcome only'],
-    actions: ['Run diagnostic Google sign-in', 'Copy diagnostic report'],
   },
   {
     title: 'Not found',

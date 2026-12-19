@@ -20,12 +20,12 @@ export default function RootLayout() {
             <Stack.Screen name="join" options={{ title: 'Join an area' }} />
             <Stack.Screen name="areas/[id]" options={{ title: 'Area' }} />
             <Stack.Screen name="walk" options={{ title: 'Walk' }} />
+            <Stack.Screen name="saved-walks/[id]" options={{ title: 'Saved walk' }} />
             <Stack.Screen name="walks" options={{ title: 'Walks' }} />
             <Stack.Screen name="account" options={{ title: 'Account' }} />
             <Stack.Screen name="debugging" options={{ title: 'Debugging' }} />
             <Stack.Screen name="private-recordings" options={{ title: 'Private recordings' }} />
             <Stack.Screen name="sign-in-diagnostics" options={{ title: 'Sign-in diagnostics' }} />
-            <Stack.Screen name="google-test" options={{ title: 'Google compatibility' }} />
             <Stack.Screen name="+not-found" options={{ title: 'Not found' }} />
           </Stack>
         </CollectionSafety>

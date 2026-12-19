@@ -106,7 +106,10 @@ test('map-level query avoids source feature events and the selection halo stays 
     new URL('../apps/mobile/src/components/roadway-map.tsx', import.meta.url),
     'utf8',
   );
-  assert.doesNotMatch(source, /event.stopPropagation|hitbox=|selectedId !== null/);
+  assert.doesNotMatch(source, /event.stopPropagation|hitbox=/);
   assert.match(source, /view\.queryRenderedFeatures\(bounds, options\)/);
-  assert.match(source, /id="pathmark-selection-halo"[\s\S]*?filter=\{.*selectedId \?\? 0.*\}/);
+  assert.match(
+    source,
+    /id="pathmark-selection-halo"[\s\S]*?filter=\{.*selected\?\.edgeId \?\? 0.*\}/,
+  );
 });

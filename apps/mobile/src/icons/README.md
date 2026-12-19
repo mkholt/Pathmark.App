@@ -1,0 +1,1 @@
+These static SVGs are from the workspace's pinned `lucide-react` package (1.84.0), rendered at the library defaults with a black stroke for `expo-image` tinting. They use the adjacent Lucide license. Keep their geometry unchanged when updating.
