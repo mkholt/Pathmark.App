@@ -26,6 +26,9 @@ This register separates implemented software from deployment and field acceptanc
   callable tRPC client in one state object so React does not mistake the client for a state updater.
 - Android private recordings: the Areas footer and the recordings screen account for the bottom
   system bar. Verify access with gesture and three-button navigation under UX-01.
+- Android roadway inspection: taps use a bounded map query for visible reviewed road pieces instead
+  of a source press event, and update the filter on a stable selection layer. Selection does not change
+  coverage. Re-test road and background taps on a signed APK in online and overlay-only modes under UX-01.
 - Matching: conservative rolling HMM on immutable graph/policy/settings identities; confirmed roadway intervals/IDs only.
 - Sharing: finalized original-owner outbox, explicit submission and durably stored server receipts. Walk-specific
   rejections do not block other eligible submissions. There is no raw GPS endpoint.
@@ -71,6 +74,10 @@ PostgreSQL/PostGIS or another multi-instance store requires a separately scoped 
 A native spike explored collection and Stop behavior; the maintained app uses Expo SDK services and a TypeScript Stop service instead. See the [architecture decisions](decisions/) for rationale.
 
 ## Verification
+
+- December 19, 2026: The roadway tap change passed `pnpm check`, the offline Expo dependency
+  check, and Android bundle export. Android lint was blocked by the local toolchain. The reported
+  crash has not been reproduced here and still needs a signed APK retest.
 
 - December 19, 2026: Reproduced the sign-in handoff bug with the real callable tRPC client and
   React state. The fix, session-loss reporting, and the private recordings inset changes passed

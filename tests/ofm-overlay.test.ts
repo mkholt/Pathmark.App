@@ -76,7 +76,7 @@ test('Basemap failure is isolated from tracking and retains cached overlay', () 
 test('Web MVT overlay and native GeoJSON inspection use IDs without claiming completed coverage', () => {
   const mobile = read('apps/mobile/src/components/roadway-map.tsx');
   assert.match(mobile, /productPiecePaint\(confirmed, sharedIds\)/);
-  assert.match(mobile, /event.nativeEvent.features/);
+  assert.match(mobile, /queryPressedRoadPiece\(/);
   const web = read('apps/review/src/app.tsx');
   assert.match(web, /OPENFREEMAP_STYLE/);
   assert.match(web, /'source-layer': 'chunks'/);

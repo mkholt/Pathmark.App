@@ -4,11 +4,11 @@ import { graphContextLines } from '@/maps/context-lines';
 import type { MapPacket } from '@pathmark/maps';
 import { tokens } from '@/theme';
 import type { LocalProgress } from '@/matching/local-progress';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Linking, Text, View } from 'react-native';
-import { Camera, Map, GeoJSONSource, Layer } from '@maplibre/maplibre-react-native';
+import { Camera, Map, GeoJSONSource, Layer, type MapRef } from '@maplibre/maplibre-react-native';
 import { OPENFREEMAP_STYLE, BLANK_MAP_STYLE, BASEMAP_ATTRIBUTION } from '@pathmark/map-config';
-import { pressedRoadPieceId } from '@/maps/road-piece-press';
+import { queryPressedRoadPiece, ROADWAY_PIECES_LAYER_ID } from '@/maps/road-piece-press';
 import { mapGestureKeepsPageLocked } from '@/maps/map-gesture';
 export function RoadwayMap({
   progress,
@@ -23,6 +23,8 @@ export function RoadwayMap({
   packet: MapPacket | null;
   onInteractionChange?: (active: boolean) => void;
 }) {
+  const map = useRef<MapRef>(null);
+  const tapRevision = useRef(0);
   const [online, setOnline] = useState(true),
     [loaded, setLoaded] = useState(false),
     [mapError, setMapError] = useState(''),
@@ -41,6 +43,13 @@ export function RoadwayMap({
     };
   }, [onInteractionChange]);
   const overlay = packet?.overlay;
+  const graph = overlay?.graphFingerprint;
+  useEffect(
+    () => () => {
+      tapRevision.current++;
+    },
+    [graph, online],
+  );
   const context = useMemo(
     () => (packet ? graphContextLines(packet.matcher.graph) : null),
     [packet],
@@ -51,7 +60,32 @@ export function RoadwayMap({
   const compatible = progress?.graphFingerprint === overlay?.graphFingerprint;
   const confirmed = compatible ? (progress?.confirmedChunkIds ?? []) : [];
   const selected = overlay?.pieces.features.find((f) => f.id === selectedId);
+  async function inspectAt(point: unknown, lngLat: unknown) {
+    const view = map.current;
+    if (!view || !overlay || !loaded) return;
+    const revision = ++tapRevision.current;
+    try {
+      const id = await queryPressedRoadPiece(
+        (bounds, options) => view.queryRenderedFeatures(bounds, options),
+        point,
+        lngLat,
+        overlay,
+      );
+      if (revision !== tapRevision.current) return;
+      setSelectedId(id);
+      setTapMessage(
+        id === null
+          ? 'No reviewed road at this tap. Tap a colored roadway.'
+          : 'Road piece selected.',
+      );
+    } catch {
+      if (revision !== tapRevision.current) return;
+      setSelectedId(null);
+      setTapMessage('Could not inspect this roadway. Try tapping it again.');
+    }
+  }
   function changeMode(value: boolean) {
+    tapRevision.current++;
     onInteractionChange?.(false);
     setOnline(value);
     setLoaded(false);
@@ -83,6 +117,7 @@ export function RoadwayMap({
         }
       >
         <Map
+          ref={map}
           key={
             (overlay?.graphFingerprint ?? 'none') + ':' + (online ? 'openfreemap' : 'overlay-only')
           }
@@ -90,14 +125,12 @@ export function RoadwayMap({
           dragPan={true}
           touchZoom={true}
           mapStyle={online ? OPENFREEMAP_STYLE : BLANK_MAP_STYLE}
-          onPress={() => {
-            setSelectedId(null);
-            setTapMessage(
-              'No reviewed road piece at this tap. Tap a colored road overlay, not the background basemap.',
-            );
+          onPress={({ nativeEvent: { point, lngLat } }) => {
+            void inspectAt(point, lngLat);
           }}
           onDidFinishLoadingMap={() => setLoaded(true)}
           onDidFailLoadingMap={() => {
+            tapRevision.current++;
             onInteractionChange?.(false);
             setOnline(false);
             setLoaded(false);
@@ -143,40 +176,21 @@ export function RoadwayMap({
                   }}
                 />
               </GeoJSONSource>
-              <GeoJSONSource
-                id="pathmark-reviewed-pieces"
-                data={overlay.pieces}
-                hitbox={{ top: 36, right: 36, bottom: 36, left: 36 }}
-                onPress={(event) => {
-                  event.stopPropagation();
-                  const id = pressedRoadPieceId(
-                    event.nativeEvent.features,
-                    overlay,
-                    event.nativeEvent.lngLat,
-                  );
-                  setSelectedId(id);
-                  setTapMessage(
-                    id === null
-                      ? 'This tap did not identify a reviewed piece. Try a colored road.'
-                      : 'Road piece selected.',
-                  );
-                }}
-              >
-                {selectedId !== null && (
-                  <Layer
-                    id="pathmark-selection-halo"
-                    type="line"
-                    filter={['==', ['get', 'chunkId'], selectedId]}
-                    paint={{ 'line-color': tokens.map.selection, 'line-width': 14 }}
-                  />
-                )}
+              <GeoJSONSource id="pathmark-reviewed-pieces" data={overlay.pieces}>
+                {/* Keep native layer order stable. Zero is not a reviewed piece ID. */}
+                <Layer
+                  id="pathmark-selection-halo"
+                  type="line"
+                  filter={['==', ['get', 'chunkId'], selectedId ?? 0]}
+                  paint={{ 'line-color': tokens.map.selection, 'line-width': 14 }}
+                />
                 <Layer
                   id="pathmark-road-casing"
                   type="line"
                   paint={{ 'line-color': tokens.map.casing, 'line-width': 10 }}
                 />
                 <Layer
-                  id="pathmark-road-pieces"
+                  id={ROADWAY_PIECES_LAYER_ID}
                   type="line"
                   paint={productPiecePaint(confirmed, sharedIds)}
                 />
