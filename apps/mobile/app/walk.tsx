@@ -11,7 +11,7 @@ import { openSavedWalk } from '@/components/saved-walk-card';
 import { tracking } from '@/tracking';
 import { styles, tokens } from '@/theme';
 export default function WalkRoute() {
-  const { status, progress, error, mapPacket, position } = useWalkDisplay();
+  const { status, progress, error, mapPacket, position, confirmedLengthM } = useWalkDisplay();
   const local = useLocalWalks();
   const walk = local.walks.find((walk) => walk.localId === status?.sessionId);
   const area = useArea(walk?.mapId ?? '00000000-0000-0000-0000-000000000000');
@@ -29,8 +29,10 @@ export default function WalkRoute() {
         disableScrollViewPanResponder={touching}
         contentContainerStyle={{ flexGrow: 1 }}
       >
-        <Stack.Screen options={{ title: walk?.name ?? 'Active walk' }} />
+        <Stack.Screen options={{ title: walk?.route?.name ?? walk?.name ?? 'Active walk' }} />
         <RoadwayMap
+          key={walk?.localId}
+          routeChunkIds={walk?.route?.chunkIds}
           fill
           followLocation
           packet={walk ? mapPacket : null}
@@ -59,8 +61,8 @@ export default function WalkRoute() {
       <View style={styles.page}>
         {!active && (
           <Text selectable style={[styles.heading, { fontVariant: ['tabular-nums'] }]}>
-            {walk && progress
-              ? progress.confirmedLengthM.toFixed(0) + ' m confirmed locally'
+            {walk && confirmedLengthM !== null
+              ? confirmedLengthM.toFixed(0) + ' m confirmed locally'
               : 'Walk coverage is unavailable.'}
           </Text>
         )}

@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { Alert, Pressable, Switch, Text, View, useWindowDimensions } from 'react-native';
 import { Stack, useLocalSearchParams, useFocusEffect, router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -8,6 +8,13 @@ import { useTrackingStatus } from '@/hooks/use-tracking-status';
 import { useMutation } from '@/api/use-mutation';
 import { Action, Loading, Notice, PrivateScreen, Screen } from '@/components/ui';
 import { RoadwayMap } from '@/components/roadway-map';
+import { WalkRoutePicker } from '@/components/walk-route-picker';
+import {
+  routeRoadways,
+  roadwayLength,
+  selectedMapRoute,
+  type RouteSelection,
+} from '@/maps/route-roadways';
 import { areaCompatible, startArea } from '@/area-collection';
 import { sharedCoverageAlertSettings } from '@/shared-coverage-alert-settings';
 import { formatRoadDistance } from '@/maps/road-segment';
@@ -35,13 +42,27 @@ function AreaDetail() {
   const [savingAlertSetting, setSavingAlertSetting] = useState(false);
   const [alertSettingError, setAlertSettingError] = useState('');
   const [startError, setStartError] = useState('');
+  const [selection, setSelection] = useState<RouteSelection>();
   const mutation = useMutation();
   const area = !result.error && result.data?.area.graph ? result.data.area : undefined;
   const active =
     status?.providerActive || ['starting', 'tracking', 'stopping'].includes(status?.phase ?? '');
   const canStart = !!session && !!(area?.isWalker || session.isAdmin);
+  const packet = result.data?.packet ?? null;
+  const plan = area?.routePlan;
+  const selectedRoute = selectedMapRoute(plan, selection);
+  const routeView = useMemo(
+    () => (packet && selectedRoute ? routeRoadways(packet.overlay, selectedRoute.chunkIds) : null),
+    [packet, selectedRoute],
+  );
+  const invalidRoute = !!selection && !routeView;
+  const remainingM =
+    routeView && area
+      ? routeView.requiredLengthM - roadwayLength(routeView.pieces, area.sharedChunkIds)
+      : (area?.graph?.requiredLengthM ?? 0) - (area?.sharedLengthM ?? 0);
   const gpsDebug = debug === 'gps' && session?.isAdmin === true;
-  const consentScope = gpsDebug && session ? JSON.stringify([session.id, id]) : undefined;
+  const consentScope =
+    gpsDebug && session ? JSON.stringify([session.id, id, selection]) : undefined;
   const recordGps = consentScope !== undefined && gpsConsentScope === consentScope;
   const mutedForWalk = mutedArea !== undefined && mutedArea === id;
   useFocusEffect(
@@ -106,6 +127,7 @@ function AreaDetail() {
       result.loading ||
       starting ||
       savingAlertSetting ||
+      invalidRoute ||
       (gpsDebug && !recordGps)
     )
       return;
@@ -117,7 +139,7 @@ function AreaDetail() {
         origin,
         session,
         { ...area, isWalker: area.isWalker || session.isAdmin },
-        { mutePhoneAlertForWalk: mutedForWalk || phoneAlertDefault === null, recordGps },
+        { mutePhoneAlertForWalk: mutedForWalk || phoneAlertDefault === null, recordGps, selection },
       );
       setMutedArea(undefined);
       router.push('/walk');
@@ -131,7 +153,7 @@ function AreaDetail() {
       setStarting(false);
     }
   }
-  const mapReady = area && areaCompatible(area, result.data?.packet ?? null);
+  const mapReady = area && areaCompatible(area, packet);
   return (
     <View style={{ flex: 1 }}>
       <Screen scrollEnabled={!touching}>
@@ -144,17 +166,44 @@ function AreaDetail() {
             {result.data?.offline && <Notice>Offline · Showing the saved map and coverage.</Notice>}
             {area.graph && mapReady ? (
               <>
-                <RoadwayMap
-                  packet={result.data?.packet ?? null}
-                  sharedIds={area.sharedChunkIds}
-                  onInteractionChange={setTouching}
-                  height={Math.max(220, Math.min(560, window.height * 0.55))}
-                />
-                <Text selectable style={styles.detail}>
-                  {area.sharedLengthM >= area.graph.requiredLengthM - 0.01
-                    ? 'Coverage complete for this area.'
-                    : `${formatRoadDistance(area.graph.requiredLengthM - area.sharedLengthM)} of road left to cover.`}
-                </Text>
+                {((plan?.routes.length ?? 0) > 0 || invalidRoute) && (
+                  <>
+                    <Notice>
+                      {invalidRoute
+                        ? 'The selected route changed. Choose a route again or select the whole area.'
+                        : selectedRoute
+                          ? `Walking route: ${selectedRoute.name}`
+                          : 'Walking route: Whole area'}
+                    </Notice>
+                    <WalkRoutePicker
+                      routes={plan?.routes ?? []}
+                      selected={invalidRoute ? undefined : (selection?.index ?? null)}
+                      disabled={starting || result.loading}
+                      choose={(index) =>
+                        setSelection(
+                          index === null || !plan ? undefined : { revision: plan.revision, index },
+                        )
+                      }
+                    />
+                  </>
+                )}
+                {!invalidRoute && (
+                  <RoadwayMap
+                    key={selection ? `${selection.revision}:${selection.index}` : 'whole-area'}
+                    packet={packet}
+                    routeChunkIds={selectedRoute?.chunkIds}
+                    sharedIds={area.sharedChunkIds}
+                    onInteractionChange={setTouching}
+                    height={Math.max(220, Math.min(560, window.height * 0.55))}
+                  />
+                )}
+                {!invalidRoute && (
+                  <Text selectable style={styles.detail}>
+                    {remainingM <= 0.01
+                      ? `Coverage complete for this ${selectedRoute ? 'route' : 'area'}.`
+                      : `${formatRoadDistance(remainingM)} of road left to cover.`}
+                  </Text>
+                )}
                 <Text selectable style={styles.detail}>
                   Coverage last checked {new Date(area.fetchedAt).toLocaleString()}.
                 </Text>
@@ -173,8 +222,8 @@ function AreaDetail() {
                     <View style={{ flex: 1 }}>
                       <Text style={styles.text}>Shared coverage notification</Text>
                       <Text style={styles.detail}>
-                        Get a phone notification if the area was already covered when you started,
-                        or if you walk a road that was already marked.
+                        Get a phone notification if the route or area was already covered when you
+                        started, or if you walk a road that was already marked.
                       </Text>
                     </View>
                     <Switch
@@ -274,7 +323,15 @@ function AreaDetail() {
           <Action
             icon="start"
             busy={starting}
-            title={starting ? 'Starting…' : gpsDebug ? 'Start test walk' : 'Start walk'}
+            title={
+              starting
+                ? 'Starting…'
+                : gpsDebug
+                  ? 'Start test walk'
+                  : selectedRoute
+                    ? 'Start route walk'
+                    : 'Start walk'
+            }
             disabled={
               starting ||
               savingAlertSetting ||
@@ -283,6 +340,7 @@ function AreaDetail() {
               result.loading ||
               !!error ||
               !canStart ||
+              invalidRoute ||
               (gpsDebug && !recordGps)
             }
             onPress={() => {

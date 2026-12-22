@@ -140,6 +140,11 @@ function SavedWalkDetail({ id }: { id: string }) {
         <Text selectable style={styles.heading}>
           {walk.state === 'shared' ? 'Uploaded' : 'Saved on this device'}
         </Text>
+        {walk.route && (
+          <Text selectable style={styles.detail}>
+            Route: {walk.route.name}
+          </Text>
+        )}
         <Text selectable style={styles.detail}>
           Started {new Date(payload.startedAtMs).toLocaleString()}
         </Text>
@@ -157,6 +162,7 @@ function SavedWalkDetail({ id }: { id: string }) {
       {packet ? (
         <RoadwayMap
           saved
+          routeChunkIds={walk.route?.chunkIds}
           packet={packet}
           progress={payload}
           onInteractionChange={setTouching}

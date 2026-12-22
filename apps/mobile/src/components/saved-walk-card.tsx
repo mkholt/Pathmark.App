@@ -23,6 +23,7 @@ export function SavedWalkCard({ walk }: { walk: LocalAreaWalk }) {
       <Icon name="walk" color={tokens.color.primary} />
       <View style={{ flex: 1, gap: tokens.space.xs }}>
         <Text style={styles.heading}>{walk.name}</Text>
+        {walk.route && <Text style={styles.detail}>Route: {walk.route.name}</Text>}
         <Text style={styles.detail}>{new Date(walk.payload.stoppedAtMs).toLocaleString()}</Text>
         <Text style={styles.detail}>
           {walk.state === 'shared' ? 'Uploaded' : 'Saved on this device · Not yet uploaded'}

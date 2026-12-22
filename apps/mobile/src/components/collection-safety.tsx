@@ -2,6 +2,8 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 import { ScrollView, Text, View } from 'react-native';
 import { router, usePathname } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import type { WalkRouteScope } from '@/participant-store';
+import { routeRoadways, roadwayLength } from '@/maps/route-roadways';
 import { participantStore } from '@/participant';
 import { useSession } from '@/api/session';
 import { useTrackingStatus } from '@/hooks/use-tracking-status';
@@ -18,6 +20,7 @@ import { detectedRoad } from '@/maps/detected-road';
 const WalkDisplay = createContext<
   | (ReturnType<typeof useTrackingStatus> & {
       position: [number, number] | undefined;
+      confirmedLengthM: number | null;
     })
   | null
 >(null);
@@ -40,6 +43,7 @@ export function CollectionSafety({ children }: { children: ReactNode }) {
     owner?: string;
     origin?: string | null;
     own: boolean;
+    route?: WalkRouteScope | null;
     warning: SharedCoverageWarning | null;
   }>();
   const insets = useSafeAreaInsets();
@@ -51,20 +55,27 @@ export function CollectionSafety({ children }: { children: ReactNode }) {
     void participantStore()
       .then(async (store) => {
         await store.observe(status, progress);
-        const own =
+        const walk =
           session && origin
-            ? (await (await participantStore(origin)).walks(session.id)).some(
+            ? (await (await participantStore(origin)).walks(session.id)).find(
                 (walk) => walk.localId === status.sessionId,
               )
-            : false;
+            : undefined;
         const warning =
-          own && status.phase === 'tracking'
+          walk && status.phase === 'tracking'
             ? await getSharedCoverageWarningStore()
                 .then((store) => store.visible(status.sessionId))
                 .catch(() => null)
             : null;
         if (mounted) {
-          setBinding({ id: status.sessionId, owner: session?.id, origin, own, warning });
+          setBinding({
+            id: status.sessionId,
+            owner: session?.id,
+            origin,
+            own: !!walk,
+            route: walk?.route,
+            warning,
+          });
           setSaveError('');
         }
       })
@@ -109,7 +120,19 @@ export function CollectionSafety({ children }: { children: ReactNode }) {
       : undefined,
     status?.startedAtMs,
   );
-  const pieces = mapPacket?.overlay.pieces;
+  const route = own ? binding.route : null;
+  const overlay = mapPacket?.overlay;
+  const scoped = useMemo(
+    () => (route && overlay ? routeRoadways(overlay, route.chunkIds) : null),
+    [route, overlay],
+  );
+  const pieces = route ? undefined : overlay?.pieces;
+  const confirmedLengthM =
+    progress && own
+      ? route
+        ? scoped && roadwayLength(scoped.pieces, progress.confirmedChunkIds)
+        : progress.confirmedLengthM
+      : null;
   const road = useMemo(
     () => (fix && pieces ? detectedRoad(pieces, fix.coordinate, fix.accuracy) : undefined),
     [fix, pieces],
@@ -125,10 +148,12 @@ export function CollectionSafety({ children }: { children: ReactNode }) {
             ? 'Walk in progress'
             : !fix
               ? 'Waiting for location'
-              : (road ?? 'No road detected');
+              : route
+                ? 'Route walk in progress'
+                : (road ?? 'No road detected');
   const show = active || error || message || saveError || stopError;
   return (
-    <WalkDisplay.Provider value={{ ...trackingState, position: fix?.coordinate }}>
+    <WalkDisplay.Provider value={{ ...trackingState, confirmedLengthM, position: fix?.coordinate }}>
       {children}
       {show ? (
         <View
@@ -154,9 +179,9 @@ export function CollectionSafety({ children }: { children: ReactNode }) {
                     {current}
                   </Text>
                 )}
-                {active && onWalk && own && progress && (
+                {active && onWalk && confirmedLengthM !== null && (
                   <Text style={styles.detail}>
-                    {progress.confirmedLengthM.toFixed(0)} m confirmed locally · Not shared
+                    {confirmedLengthM.toFixed(0)} m confirmed locally · Not shared
                     {offline ? ' · Offline' : ''}
                   </Text>
                 )}

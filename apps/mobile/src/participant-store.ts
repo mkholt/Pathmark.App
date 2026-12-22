@@ -6,13 +6,16 @@ import type { LocalProgress } from './matching/local-progress.ts';
 
 type Inputs = inferRouterInputs<AppRouter>;
 type Outputs = inferRouterOutputs<AppRouter>;
-export type CachedArea = Omit<Outputs['getArea'], 'preview'> &
-  Partial<Pick<Outputs['getArea'], 'preview'>>;
+type AreaCacheExtras = 'preview' | 'routePlan';
+export type CachedArea = Omit<Outputs['getArea'], AreaCacheExtras> &
+  Partial<Pick<Outputs['getArea'], AreaCacheExtras>>;
+export type WalkRouteScope = NonNullable<CachedArea['routePlan']>['routes'][number];
 export type Submission = Inputs['submitCoverage'];
 export type LocalAreaWalk = {
   localId: string;
   mapId: string;
   name: string;
+  route: WalkRouteScope | null;
   state: 'collecting' | 'pending' | 'shared';
   payload: Submission | null;
   receipt: Outputs['submitCoverage'] | null;
@@ -85,7 +88,13 @@ export class ParticipantStore {
     );
     // Unshared local contributions retain their original owner; never transfer them to the next login.
   }
-  async begin(owner: string, area: CachedArea, localId: string, startedAt: number) {
+  async begin(
+    owner: string,
+    area: CachedArea,
+    localId: string,
+    startedAt: number,
+    route?: WalkRouteScope,
+  ) {
     if (!area.graph) throw new Error('Area graph unavailable.');
     await this.db.runAsync(
       "INSERT INTO participant_walks VALUES(?,?,?,?,?,?,'collecting',NULL,NULL)",
@@ -93,7 +102,7 @@ export class ParticipantStore {
       this.owner(owner),
       area.id,
       area.name,
-      JSON.stringify(area.graph),
+      JSON.stringify({ ...area.graph, route }),
       startedAt,
     );
   }
@@ -122,13 +131,16 @@ export class ParticipantStore {
       status.sessionId,
     );
     if (!row || row.state !== 'collecting') return;
-    const graph = JSON.parse(row.binding) as NonNullable<CachedArea['graph']>;
+    const graph = JSON.parse(row.binding) as NonNullable<CachedArea['graph']> & {
+      route?: WalkRouteScope;
+    };
     if (
       progress.graphFingerprint !== graph.graphFingerprint ||
       progress.policyFingerprint !== graph.policyFingerprint ||
       progress.settingsFingerprint !== graph.settingsFingerprint
     )
       throw new Error('Local coverage identity mismatch.');
+    const allowed = graph.route ? new Set(graph.route.chunkIds) : null;
     const payload: Submission = {
       mapId: row.map_id,
       graphId: graph.id,
@@ -138,7 +150,9 @@ export class ParticipantStore {
       localWalkId: status.sessionId,
       startedAtMs: row.started_at,
       stoppedAtMs: status.stoppedAtMs,
-      confirmedChunkIds: [...progress.confirmedChunkIds].sort((a, b) => a - b),
+      confirmedChunkIds: progress.confirmedChunkIds
+        .filter((id) => !allowed || allowed.has(id))
+        .sort((a, b) => a - b),
     };
     await this.db.runAsync(
       "UPDATE participant_walks SET state='pending',payload=? WHERE local_id=? AND state='collecting'",
@@ -154,7 +168,7 @@ export class ParticipantStore {
   }
   async walks(owner: string): Promise<LocalAreaWalk[]> {
     const row = await this.db.getFirstAsync<{ body: string }>(
-      "SELECT json_group_array(json_object('localId',local_id,'mapId',map_id,'name',name,'state',state,'payload',json(payload),'receipt',json(receipt))) AS body FROM (SELECT * FROM participant_walks WHERE owner=? ORDER BY started_at,local_id)",
+      "SELECT json_group_array(json_object('localId',local_id,'mapId',map_id,'name',name,'route',json_extract(binding,'$.route'),'state',state,'payload',json(payload),'receipt',json(receipt))) AS body FROM (SELECT * FROM participant_walks WHERE owner=? ORDER BY started_at,local_id)",
       this.owner(owner),
     );
     return row ? (JSON.parse(row.body) as LocalAreaWalk[]) : [];

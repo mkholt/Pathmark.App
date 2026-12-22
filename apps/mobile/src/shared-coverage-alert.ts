@@ -7,7 +7,7 @@ const channelId = 'pathmark-shared-coverage';
 export const coverageWarningTitle = 'Already marked on the map';
 export function coverageWarningBody(warning: SharedCoverageWarning) {
   return warning === 'area'
-    ? 'All required roadway sections in this area were already marked when you started.'
+    ? 'All required roadway sections for this walk were already marked when you started.'
     : 'This walk overlaps a roadway section that was already marked when you started.';
 }
 

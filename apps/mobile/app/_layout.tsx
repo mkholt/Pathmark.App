@@ -15,7 +15,7 @@ export default function RootLayout() {
               contentStyle: { backgroundColor: tokens.color.background },
             }}
           >
-            <Stack.Screen name="index" options={{ title: 'Areas' }} />
+            <Stack.Screen name="index" options={{ title: 'Pathmark' }} />
             <Stack.Screen name="connect" options={{ title: 'Connect to Pathmark' }} />
             <Stack.Screen name="join" options={{ title: 'Join an area' }} />
             <Stack.Screen name="areas/[id]" options={{ title: 'Area' }} />

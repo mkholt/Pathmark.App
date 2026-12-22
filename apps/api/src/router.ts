@@ -18,6 +18,13 @@ import {
   manualCoverageInput,
   validCoverageSections,
 } from './graphs.ts';
+import {
+  autoSplitRoutes,
+  maxMapRoutes,
+  routeCount,
+  routesSchema,
+  validRoutePartition,
+} from './map-routes.ts';
 import { initTRPC, TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { timingSafeEqual } from 'node:crypto';
@@ -101,6 +108,18 @@ const id = z.uuid();
 const mapInput = z.object({ name, description: z.string().trim().max(1000).optional() }).strict();
 const inviteInput = z.object({ token: z.string().regex(/^[a-fA-F0-9]{64}$/) }).strict();
 
+const routeMapInput = z.object({ mapId: id, graphId: graphIdSchema });
+const staleRoutePlan = () =>
+  new TRPCError({
+    code: 'CONFLICT',
+    message: 'The map or its routes changed. Reload the routes before saving again.',
+  });
+function currentRouteGraph(store: Store, { mapId, graphId }: z.infer<typeof routeMapInput>) {
+  const packet = store.mapGraph(mapId) === graphId ? store.graph(graphId) : null;
+  if (!packet) throw staleRoutePlan();
+  return packet;
+}
+
 const areaImports = new Set<string>();
 export const appRouter = t.router({
   getWebSignInOptions: t.procedure.query(
@@ -146,11 +165,59 @@ export const appRouter = t.router({
       ...map,
       graph,
       sharedChunkIds,
+      routePlan: packet ? ctx.store.routePlan(map.id, packet.descriptor.id) : null,
       preview: packet ? areaPreview(packet.overlay) : null,
       sharedLengthM: packet ? coveredLength(sharedChunkIds, packet) : 0,
       fetchedAt: new Date().toISOString(),
     };
   }),
+  getMapRoutes: authenticated.input(z.object({ id }).strict()).query(({ ctx, input }) => {
+    const canEdit = ctx.store.canEdit(ctx.user, input.id);
+    if (!canEdit && !ctx.store.canWalk(ctx.user, input.id)) return denied();
+    const graphId = ctx.store.mapGraph(input.id);
+    const packet = graphId ? ctx.store.graph(graphId) : null;
+    if (!packet) return denied();
+    return {
+      graphId: packet.descriptor.id,
+      plan: ctx.store.routePlan(input.id, packet.descriptor.id),
+      maxRoutes: Math.min(maxMapRoutes, packet.matcher.requiredChunkIds.length),
+      bounds: packet.overlay.bounds,
+      pieces: packet.overlay.pieces,
+      canEdit,
+    };
+  }),
+  previewMapRouteSplit: authenticated
+    .input(routeMapInput.extend({ count: routeCount }).strict())
+    .query(({ ctx, input }) => {
+      if (!ctx.store.canEdit(ctx.user, input.mapId)) return denied();
+      const packet = currentRouteGraph(ctx.store, input);
+      if (input.count > packet.matcher.requiredChunkIds.length)
+        throw new TRPCError({
+          code: 'BAD_REQUEST',
+          message: 'There are not enough roadway sections for that many routes.',
+        });
+      return autoSplitRoutes(packet, input.count);
+    }),
+  saveMapRoutes: mutation
+    .input(routeMapInput.extend({ expectedRevision: id.nullable(), routes: routesSchema }).strict())
+    .mutation(({ ctx, input }) => {
+      if (!ctx.store.canEdit(ctx.user, input.mapId)) return denied();
+      const packet = currentRouteGraph(ctx.store, input);
+      if (!validRoutePartition(input.routes, packet))
+        throw new TRPCError({
+          code: 'BAD_REQUEST',
+          message:
+            'Use a different name for each route and assign every required roadway section exactly once.',
+        });
+      const plan = ctx.store.saveRoutePlan(
+        input.mapId,
+        input.graphId,
+        input.expectedRevision,
+        input.routes,
+      );
+      if (!plan) throw staleRoutePlan();
+      return plan;
+    }),
   getManualCoverage: authenticated.input(z.object({ id }).strict()).query(({ ctx, input }) => {
     if (!ctx.store.canWalk(ctx.user, input.id)) return denied();
     const graphId = ctx.store.mapGraph(input.id);

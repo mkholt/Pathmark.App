@@ -73,6 +73,7 @@ test('offline caches and unshared walks remain original-owner scoped across sign
     await f.store.observe(f.status, f.progress);
     const [walk] = await f.store.walks('alice');
     assert.equal(walk.state, 'pending');
+    assert.equal(walk.route, null);
     assert.deepEqual(walk.payload?.confirmedChunkIds, f.progress.confirmedChunkIds);
     const fields = Object.keys(walk.payload!).sort();
     assert.deepEqual(
@@ -364,6 +365,29 @@ test('discard removes only the original owner/server’s pending walk and finali
     });
     assert.equal(await first.discard('alice', id), false, 'uploaded walks cannot be discarded');
     assert.equal((await first.walks('alice'))[0].state, 'shared');
+  } finally {
+    f.db.close();
+  }
+});
+
+test('route walks keep the starting route offline and only queue confirmed sections in it', async () => {
+  const f = await fixture();
+  try {
+    const route = { name: 'Route 1', chunkIds: [f.progress.confirmedChunkIds[0]] };
+    const routePlan = { revision: 'synthetic-plan', routes: [route] };
+    await f.store.cache('alice', { ...area, routePlan });
+    assert.deepEqual((await f.store.area('alice', area.id))?.routePlan, routePlan);
+    await f.store.begin('alice', area, f.status.sessionId, 1000, route);
+    await f.store.cache('alice', { ...area, routePlan: null });
+    const reopened = new ParticipantStore(f.adapter);
+    assert.deepEqual((await reopened.walks('alice'))[0].route, route);
+    assert.deepEqual(await reopened.walks('bob'), []);
+    await reopened.observe(f.status, f.progress);
+    const [walk] = await reopened.walks('alice');
+    assert.deepEqual(walk.route, route);
+    assert.deepEqual(walk.payload?.confirmedChunkIds, route.chunkIds);
+    assert.equal(walk.payload?.graphId, pilotGraph.id);
+    assert.ok(walk.payload && !('route' in walk.payload));
   } finally {
     f.db.close();
   }

@@ -40,6 +40,10 @@ export function apiErrorMessage(error: unknown) {
       if (status.code === 'UNPROCESSABLE_CONTENT')
         return 'This boundary is outside the area covered by the server’s regional road data.';
     }
+    if (status?.path === 'saveMapRoutes' || status?.path === 'previewMapRouteSplit') {
+      if (status.code === 'CONFLICT')
+        return 'The map or its routes changed. Reload the routes to continue.';
+    }
     if (status?.httpStatus === 401) return 'Sign in to continue.';
     if (status?.httpStatus === 403) return 'You do not have access to this action.';
     if (status?.httpStatus === 404)

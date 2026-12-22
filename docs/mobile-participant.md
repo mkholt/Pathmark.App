@@ -67,10 +67,14 @@ contains no account details, tokens, server address, or raw errors, and is not u
   Creator and Walker capabilities remain independent per map; the account is only admin/non-admin.
 - Open an area online to cache graph/access/shared coverage. Offline labels retain fetch age; reconnect
   to revalidate. Server-denied access is never disguised as offline access.
+- If the creator has saved a split, tap **Choose a walking route**, select a route, then tap
+  **Start route walk**. The map fits the route and only shows and counts its roadway sections.
+  Tap the recenter icon to follow your position. **Whole area** remains available. New splits
+  appear after refreshing online; an active or saved walk keeps the route it started with.
 - Explicitly Start from the visible Android app with precise location/device location enabled. Matching
-  uses the selected reviewed graph and is independent of OpenFreeMap imagery/network availability. On the active walk, the map zooms to the first usable location and follows fresh fixes. Touching the map (including panning, zooming, or selecting a roadway) pauses camera follow without pausing the walk or the marker. Use the recenter icon to follow again. Opening or closing the map key does not change camera follow. The status shows an estimated road name only when nearby reviewed geometry is unambiguous. This display does not mark coverage.
+  uses the selected reviewed graph and is independent of OpenFreeMap imagery/network availability. On a whole-area walk, the map zooms to the first usable location and follows fresh fixes. Touching the map (including panning, zooming, or selecting a roadway) pauses camera follow without pausing the walk or the marker. Use the recenter icon to follow again. Opening or closing the map key does not change camera follow. The status shows an estimated road name only when nearby reviewed geometry is unambiguous. This display does not mark coverage.
 - A walk uses the area’s saved shared coverage at Start. The app warns if all required roadway
-  sections were already marked or, for a partly marked area, when matching confirms an overlap.
+  sections in the route or area were already marked, or when matching confirms an overlap.
   **Dismiss warning** hides it for that walk without stopping collection. **Phone alert for shared
   coverage** is on by default. Before starting, turn it off **For this walk** or **Always** on this
   device. Use the same switch to turn it back on. If Android allows notifications, it can show one
