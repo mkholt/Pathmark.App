@@ -27,6 +27,7 @@ import {
   UserPlus,
   ChevronRight,
   Settings,
+  Route,
 } from 'lucide-react';
 import { useAction, useApi, useResource, useSession } from '../../../src/api';
 import { Empty, Failure, Loading, PageHeading } from '../../../src/components';
@@ -44,13 +45,17 @@ const ManualCoverage = lazy(() =>
   import('../../../src/manual-coverage').then((module) => ({ default: module.ManualCoverage })),
 );
 
+const MapRoutes = lazy(() =>
+  import('../../../src/map-routes').then((module) => ({ default: module.MapRoutes })),
+);
+
 export default function MapsPage() {
   const api = useApi();
   const maps = useResource(
     useCallback((signal: AbortSignal) => api.listMaps.query(undefined, { signal }), [api]),
   );
   const [openId, setOpenId] = useState<string>();
-  const [panel, setPanel] = useState<'detail' | 'report' | 'manage'>('detail');
+  const [panel, setPanel] = useState<'detail' | 'report' | 'manage' | 'routes'>('detail');
   const opened = maps.data?.find((map) => map.id === openId);
   const [covering, setCovering] = useState<MapView | null>(null);
   const [reporting, setReporting] = useState<MapView | null>(null);
@@ -167,7 +172,9 @@ export default function MapsPage() {
                 ? opened.name
                 : panel === 'report'
                   ? 'Report coverage'
-                  : 'Manage map'
+                  : panel === 'routes'
+                    ? 'Routes'
+                    : 'Manage map'
             }
           >
             {panel === 'detail'
@@ -190,6 +197,15 @@ export default function MapsPage() {
                     Report coverage
                   </Button>
                 )}
+                {opened.graphId && (
+                  <Button
+                    variant="default"
+                    leftSection={<Route size={18} />}
+                    onClick={() => setPanel('routes')}
+                  >
+                    Routes
+                  </Button>
+                )}
                 {(opened.isCreator || session.isAdmin) && (
                   <Button
                     variant={opened.graphId ? 'default' : 'filled'}
@@ -206,6 +222,11 @@ export default function MapsPage() {
                 </Suspense>
               )}
             </>
+          )}
+          {panel === 'routes' && opened.graphId && (
+            <Suspense fallback={<Loading />}>
+              <MapRoutes key={opened.id} mapId={opened.id} />
+            </Suspense>
           )}
           {panel === 'report' && opened.graphId && (opened.isWalker || session.isAdmin) && (
             <Stack align="flex-start">

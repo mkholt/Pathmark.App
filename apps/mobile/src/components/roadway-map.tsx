@@ -1,5 +1,6 @@
 import { Action, IconButton, Notice } from '@/components/ui';
 import { productPiecePaint } from '@/maps/product-paint';
+import { routeRoadways } from '@/maps/route-roadways';
 import { graphContextLines } from '@/maps/context-lines';
 import type { MapPacket } from '@pathmark/maps';
 import { styles, tokens } from '@/theme';
@@ -29,6 +30,7 @@ export function RoadwayMap({
   position,
   fill = false,
   followLocation = false,
+  routeChunkIds,
 }: {
   progress?: Pick<LocalProgress, 'graphFingerprint' | 'confirmedChunkIds'> | null;
   saved?: boolean;
@@ -38,13 +40,14 @@ export function RoadwayMap({
   position?: [number, number];
   fill?: boolean;
   followLocation?: boolean;
+  routeChunkIds?: readonly number[];
   onInteractionChange?: (active: boolean) => void;
 }) {
   const map = useRef<MapRef>(null);
   const camera = useRef<CameraRef>(null);
   const centered = useRef(false);
-  const followEnabled = useRef(true);
-  const [following, setFollowing] = useState(true);
+  const followEnabled = useRef(!routeChunkIds);
+  const [following, setFollowing] = useState(!routeChunkIds);
   const [showKey, setShowKey] = useState(false);
   const tapRevision = useRef(0);
   const [online, setOnline] = useState(true),
@@ -64,7 +67,12 @@ export function RoadwayMap({
       onInteractionChange?.(false);
     };
   }, [onInteractionChange]);
-  const overlay = packet?.overlay;
+  const base = packet?.overlay;
+  const overlay = useMemo(() => {
+    if (!base || !routeChunkIds) return base;
+    const scoped = routeRoadways(base, routeChunkIds);
+    return scoped ? { ...base, ...scoped } : undefined;
+  }, [base, routeChunkIds]);
   const graph = overlay?.graphFingerprint;
   useEffect(
     () => () => {
@@ -96,8 +104,8 @@ export function RoadwayMap({
     setFollowing(true);
   }
   const context = useMemo(
-    () => (packet ? graphContextLines(packet.matcher.graph) : null),
-    [packet],
+    () => (packet && !routeChunkIds ? graphContextLines(packet.matcher.graph) : null),
+    [packet, routeChunkIds],
   );
   const selectedId = selection.graph === overlay?.graphFingerprint ? selection.id : null;
   const setSelectedId = (id: number | null) =>
@@ -149,7 +157,7 @@ export function RoadwayMap({
     setLoaded(false);
     setMapError('');
   }
-  if (!overlay || !context) return <Text selectable>Map unavailable.</Text>;
+  if (!overlay) return <Text selectable>Map unavailable.</Text>;
   return (
     <>
       <View
@@ -226,33 +234,37 @@ export function RoadwayMap({
             />
             {overlay && (
               <>
-                <GeoJSONSource id="pathmark-context" data={context}>
-                  <Layer
-                    id="pathmark-context-lines"
-                    type="line"
-                    paint={{
-                      'line-color': tokens.map.context,
-                      'line-width': 2,
-                      'line-dasharray': [2, 2],
-                    }}
-                  />
-                </GeoJSONSource>
-                <GeoJSONSource id="pathmark-boundary" data={overlay.boundary}>
-                  <Layer
-                    id="pathmark-boundary-fill"
-                    type="fill"
-                    paint={{ 'fill-color': tokens.map.selection, 'fill-opacity': 0.06 }}
-                  />
-                  <Layer
-                    id="pathmark-boundary-outline"
-                    type="line"
-                    paint={{
-                      'line-color': tokens.map.selection,
-                      'line-width': 2,
-                      'line-dasharray': [3, 2],
-                    }}
-                  />
-                </GeoJSONSource>
+                {context && (
+                  <GeoJSONSource id="pathmark-context" data={context}>
+                    <Layer
+                      id="pathmark-context-lines"
+                      type="line"
+                      paint={{
+                        'line-color': tokens.map.context,
+                        'line-width': 2,
+                        'line-dasharray': [2, 2],
+                      }}
+                    />
+                  </GeoJSONSource>
+                )}
+                {!routeChunkIds && (
+                  <GeoJSONSource id="pathmark-boundary" data={overlay.boundary}>
+                    <Layer
+                      id="pathmark-boundary-fill"
+                      type="fill"
+                      paint={{ 'fill-color': tokens.map.selection, 'fill-opacity': 0.06 }}
+                    />
+                    <Layer
+                      id="pathmark-boundary-outline"
+                      type="line"
+                      paint={{
+                        'line-color': tokens.map.selection,
+                        'line-width': 2,
+                        'line-dasharray': [3, 2],
+                      }}
+                    />
+                  </GeoJSONSource>
+                )}
                 <GeoJSONSource id="pathmark-reviewed-pieces" data={overlay.pieces}>
                   {/* Keep native layer order stable. Zero is not a reviewed piece ID. */}
                   <Layer
@@ -376,9 +388,11 @@ export function RoadwayMap({
                 <KeyItem color={tokens.map.coveredOther}>Shared coverage at last check</KeyItem>
               )}
               {progress && <KeyItem color={tokens.map.currentWalk}>Covered on this walk</KeyItem>}
-              <KeyItem color={tokens.map.context} dashed>
-                Other roads and paths (not counted)
-              </KeyItem>
+              {!routeChunkIds && (
+                <KeyItem color={tokens.map.context} dashed>
+                  Other roads and paths (not counted)
+                </KeyItem>
+              )}
               <KeyItem color={tokens.map.selection}>Selected road segment</KeyItem>
               {followLocation && (
                 <KeyItem color={tokens.color.primary} dot>

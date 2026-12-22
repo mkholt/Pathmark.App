@@ -16,11 +16,13 @@ export function CoverageMap({
   covered,
   focused,
   pick,
+  routePlanning = false,
 }: {
   pieces: Coverage['pieces'];
   bounds: Coverage['bounds'];
   selected: ReadonlySet<number>;
-  covered: ReadonlySet<number>;
+  covered?: ReadonlySet<number>;
+  routePlanning?: boolean;
   focused: { id: number } | null;
   pick?: (id: number) => void;
 }) {
@@ -93,7 +95,7 @@ export function CoverageMap({
         properties: {
           ...piece.properties,
           selected: selected.has(piece.properties.chunkId),
-          covered: covered.has(piece.properties.chunkId),
+          covered: covered?.has(piece.properties.chunkId),
         },
       })),
     };
@@ -127,7 +129,9 @@ export function CoverageMap({
         source: 'coverage',
         paint: {
           'line-width': 4,
-          'line-color': ['case', ['get', 'covered'], tokens.map.coveredOther, tokens.map.remaining],
+          'line-color': routePlanning
+            ? ['case', ['get', 'selected'], tokens.map.selection, tokens.color.muted]
+            : ['case', ['get', 'covered'], tokens.map.coveredOther, tokens.map.remaining],
         },
       });
     };
@@ -136,7 +140,7 @@ export function CoverageMap({
     return () => {
       instance.off('style.load', draw);
     };
-  }, [west, south, east, north, pieces, covered, selected]);
+  }, [west, south, east, north, pieces, covered, selected, routePlanning]);
   useEffect(() => {
     if (!focused) return;
     const coords = pieces.features.find((piece) => piece.id === focused.id)?.geometry.coordinates;
@@ -150,15 +154,19 @@ export function CoverageMap({
       <div
         ref={host}
         style={{ height: 340, borderRadius: tokens.radius.card, overflow: 'hidden' }}
-        aria-label="Roadway coverage map"
+        aria-label={routePlanning ? 'Route planning map' : 'Roadway coverage map'}
       />
       <Group gap="md" aria-label="Map legend">
-        {(
-          [
-            ['Remaining', tokens.map.remaining],
-            ['Shared coverage', tokens.map.coveredOther],
-            ['Selected', tokens.map.selection],
-          ] as const
+        {(routePlanning
+          ? ([
+              ['Other roadway sections', tokens.color.muted],
+              ['Selected route', tokens.map.selection],
+            ] as const)
+          : ([
+              ['Remaining', tokens.map.remaining],
+              ['Shared coverage', tokens.map.coveredOther],
+              ['Selected', tokens.map.selection],
+            ] as const)
         ).map(([label, color]) => (
           <Text key={label} size="sm">
             <span

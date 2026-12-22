@@ -3,6 +3,7 @@ import { sharedCoverageAlertSettings } from '@/shared-coverage-alert-settings';
 import { getSharedCoverageWarningStore } from '@/tracking-store';
 import { participantStore } from '@/participant';
 import { cachedMapPacket } from '@/map-cache';
+import { routeRoadways, selectedMapRoute, type RouteSelection } from '@/maps/route-roadways';
 import type { MapPacket } from '@pathmark/maps';
 import { shareForOwner, type CachedArea } from '@/participant-store';
 import { walkShareRejection, type MobileApi, type Session } from '@/api/client';
@@ -21,13 +22,24 @@ export async function startArea(
   origin: string,
   session: Pick<Session, 'id' | 'isAdmin'>,
   area: CachedArea,
-  { mutePhoneAlertForWalk = false, recordGps = false } = {},
+  {
+    mutePhoneAlertForWalk = false,
+    recordGps = false,
+    selection,
+  }: {
+    mutePhoneAlertForWalk?: boolean;
+    recordGps?: boolean;
+    selection?: RouteSelection;
+  } = {},
 ) {
   if (recordGps && !session.isAdmin)
     throw new Error('GPS debugging requires an administrator account.');
   const packet = area.graph ? await cachedMapPacket(area.graph.id) : null;
   if (!areaCompatible(area, packet) || !area.isWalker || !packet)
     throw new Error('Refresh this area or join as a walker before starting.');
+  const route = selectedMapRoute(area.routePlan, selection);
+  if (selection && (!route || !routeRoadways(packet.overlay, route.chunkIds)))
+    throw new Error('Choose a route from this area again before starting.');
   const db = await participantStore(origin);
   return tracking.startTracking(
     packet,
@@ -37,11 +49,11 @@ export async function startArea(
       ).begin(
         state.sessionId,
         packet.descriptor.graphFingerprint,
-        packet.matcher.requiredChunkIds,
+        route?.chunkIds ?? packet.matcher.requiredChunkIds,
         area.sharedChunkIds,
         await sharedCoverageAlertSettings.forWalk(mutePhoneAlertForWalk),
       );
-      await db.begin(session.id, area, state.sessionId, state.startedAtMs);
+      await db.begin(session.id, area, state.sessionId, state.startedAtMs, route);
     },
     recordGps,
   );

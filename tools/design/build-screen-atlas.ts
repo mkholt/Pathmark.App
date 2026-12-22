@@ -73,7 +73,7 @@ const mobile = [
     actions: ['Google sign-in · provider control', 'Privacy', 'Private recordings'],
   },
   {
-    title: 'Areas',
+    title: 'Pathmark',
     route: '/',
     source: 'app/index.tsx',
     state: 'Connected · synthetic example',
@@ -99,7 +99,7 @@ const mobile = [
     state: 'Cached graph · explicit Start',
     map: true,
     lines: ['Community roads · synthetic area', 'Reviewed roadway geometry'],
-    actions: ['Start walk', 'Map key'],
+    actions: ['Choose a walking route (when configured)', 'Start walk', 'Map key'],
   },
   {
     title: 'Walk',
@@ -323,7 +323,7 @@ const html =
   logo +
   '" alt="Pathmark"><h1>Mobile and web screen atlas</h1></header><p>Implemented routes and synthetic states</p><nav aria-label="Atlas navigation"><a href="#web">Web interface</a><a href="#mobile">Mobile app</a><a href="#states">State / acceptance notes</a></nav><div class="notice"><strong>Not a live environment or field result.</strong> Web panels are screenshots of the real built interface with synthetic tRPC/provider responses. Mobile panels are source-mapped schematics—not Android screenshots. All names, records and progress are fictional. Nothing here signs in, collects, shares or deletes data. Public screenshots use synthetic operator/contact values instead of configured deployment details.</div><h2 id="web">Web · one deployment</h2><p>Public: / → /privacy/ or /terms/ → /app. Workspace: Overview → Maps → set up / invite / join; Walk records; admin System settings. Images show one viewport; open a screenshot to inspect at full resolution. No legacy private-web routes are retained.</p><section class="grid" aria-label="Web screen atlas">' +
   webCards.join('') +
-  '</section><h2 id="mobile">Android participant app</h2><p>Sign in → Areas → Create/Join → Area review → explicit Start → Walk → Stop → local save → acknowledged sharing. Account and debugging remain separate from routine participation. Native Stack / safe-area chrome is represented, not device-verified.</p><section class="grid mobile-grid" aria-label="Mobile screen atlas">' +
+  '</section><h2 id="mobile">Android participant app</h2><p>Sign in → Pathmark home → open or join an area → choose a route (optional) → explicit Start → Walk → Stop → local save → acknowledged sharing. Account and debugging remain separate from routine participation. Native Stack / safe-area chrome is represented, not device-verified.</p><section class="grid mobile-grid" aria-label="Mobile screen atlas">' +
   mobileCards.join('') +
   '</section><h2 id="states">State and acceptance notes</h2><ul><li>Participant map target: solid amber Remaining; solid green This walk; solid gray Shared coverage; dashed gray Context · not a target. Blue selection must preserve coverage state. The schematic has no real geographic geometry; it is not a full OpenFreeMap basemap.</li><li>Actual maps retain OpenFreeMap / OpenMapTiles / OpenStreetMap attribution and provider disclosure.</li><li>Saved locally and Sharing pending do not mean server acceptance. Stop is independent of map/API network access. Interrupted collection never silently restarts.</li><li>Web snapshots cover public pages, sign-in, member/admin access, forms, unavailable API and narrow navigation. Browser fixtures do not establish live Google/FedCM acceptance.</li><li>Native loading, empty, rejected sharing/access, permission denial, failed Stop/final save, confirmation warnings and enlarged-text layout require device review. These schematics do not close field, Family Link, locked-screen, PMTiles or production-signing gates.</li><li>No account identity, private invitation, token, signing material, raw trace or recording export was read. Only public source/brand assets and synthetic screenshots are embedded.</li></ul></main></body></html>';
 await writeFile(resolve(out, 'pathmark-app-atlas.html'), html);

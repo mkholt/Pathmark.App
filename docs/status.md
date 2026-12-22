@@ -7,12 +7,25 @@ This register separates implemented software from deployment and field acceptanc
 - [Layout plan and reference mock](design/layout-plan.md): web opens on Maps, with map detail,
   reporting, and management separated. Setup and coverage review keep road stretches beside the
   map on desktop and stack them on narrow screens.
-- Android shows only areas with reviewed maps; map creation, editing, and drafts stay on the web.
-  Active walk follows the walker until map interaction; the recenter icon resumes follow. It uses a local-only position marker and a display-only road estimate, neither of which
+- The Android home screen is titled **Pathmark** and lists only areas with reviewed maps.
+  Area detail keeps the selected area’s name. Map creation, editing, and drafts stay on the web.
+  Whole-area walks follow the walker until map interaction; route walks start fitted to their route. The recenter icon starts or resumes follow. It uses a local-only position marker and a display-only road estimate, neither of which
   changes matching or sharing. Stop remains in the common shell and does not require a connection.
   Verify camera centering, GPS road-name accuracy, map gestures, and safe-area Stop on a signed APK.
 
 ## Current implementation
+
+- Reviewed web maps support route planning: creators and admins can preview a length-balanced split
+  or manually assign and name routes; walkers can view the saved plan. Every required roadway
+  section belongs to exactly one route in a saved plan. Plans are stored separately from coverage,
+  keyed by map and immutable graph version, and are not carried over to a new graph. Returning to
+  an earlier graph restores its plan. Auto split groups nearby sections but does not guarantee a
+  continuous walk. On Android, walkers can start a route walk or walk the whole area. Route walks
+  fit the selected sections, hide the rest of the coverage overlay, and only count and share
+  confirmed sections in the selection captured at Start. Matching still uses the full reviewed
+  graph, so nearby roads remain context. The selected route is cached offline and its name and
+  section IDs are stored in the existing local walk binding; older rows remain whole-area walks.
+  Native route selection, camera behavior and offline Stop still need a device smoke test.
 
 - Compiled server: site origin, operator name, public contact and OSM region are host settings, not
   build inputs. The installer and updater require a valid region and carry forward saved values.

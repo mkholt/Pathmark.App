@@ -3,6 +3,7 @@ import {
   packetDigest,
   type MapPacket,
 } from '../../../packages/maps/src/index.ts';
+import type { MapRoutes } from './map-routes.ts';
 import type { AreaDraft } from './areas.ts';
 import { canonicalJson } from '../../../packages/graph-codec/src/index.ts';
 import { coveredLength, type CoverageInput, type ManualCoverageInput } from './graphs.ts';
@@ -77,6 +78,7 @@ export class Store {
       CREATE TABLE IF NOT EXISTS map_graph_versions(map_id TEXT NOT NULL REFERENCES maps(id),graph_id TEXT NOT NULL,PRIMARY KEY(map_id,graph_id));
       CREATE TABLE IF NOT EXISTS map_geometry_drafts(map_id TEXT PRIMARY KEY REFERENCES maps(id),body TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS map_graphs(map_id TEXT PRIMARY KEY REFERENCES maps(id), graph_id TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS map_route_plans(map_id TEXT NOT NULL REFERENCES maps(id), graph_id TEXT NOT NULL REFERENCES graph_packages(id), revision TEXT NOT NULL, routes TEXT NOT NULL, PRIMARY KEY(map_id,graph_id));
       CREATE TABLE IF NOT EXISTS coverage_walks(id TEXT PRIMARY KEY, account_id TEXT NOT NULL REFERENCES accounts(id), local_walk_id TEXT NOT NULL, map_id TEXT NOT NULL REFERENCES maps(id), graph_id TEXT NOT NULL, graph_fingerprint TEXT NOT NULL, payload_hash TEXT NOT NULL, confirmed_ids TEXT NOT NULL, started_at INTEGER NOT NULL, stopped_at INTEGER NOT NULL, received_at TEXT NOT NULL, UNIQUE(account_id,local_walk_id));
       CREATE TABLE IF NOT EXISTS manual_coverage(id TEXT PRIMARY KEY, map_id TEXT NOT NULL REFERENCES maps(id), graph_id TEXT NOT NULL REFERENCES graph_packages(id), account_id TEXT NOT NULL REFERENCES accounts(id), chunk_ids TEXT NOT NULL, created_at TEXT NOT NULL);
       CREATE INDEX IF NOT EXISTS manual_coverage_map ON manual_coverage(map_id,graph_id);
@@ -154,6 +156,34 @@ export class Store {
       )
       .run(mapId, graphId);
     this.db.prepare('INSERT OR IGNORE INTO map_graph_versions VALUES(?,?)').run(mapId, graphId);
+  }
+  routePlan(mapId: string, graphId: string) {
+    const row = this.db
+      .prepare('SELECT revision,routes FROM map_route_plans WHERE map_id=? AND graph_id=?')
+      .get(mapId, graphId);
+    return row
+      ? { revision: String(row.revision), routes: JSON.parse(String(row.routes)) as MapRoutes }
+      : null;
+  }
+  saveRoutePlan(
+    mapId: string,
+    graphId: string,
+    expectedRevision: string | null,
+    routes: MapRoutes,
+  ) {
+    return this.transaction(() => {
+      if (this.mapGraph(mapId) !== graphId) return null;
+      const current = this.routePlan(mapId, graphId);
+      if ((current?.revision ?? null) !== expectedRevision) return null;
+      const revision = randomUUID();
+      this.db
+        .prepare(
+          `INSERT INTO map_route_plans VALUES(?,?,?,?)
+        ON CONFLICT(map_id,graph_id) DO UPDATE SET revision=excluded.revision,routes=excluded.routes`,
+        )
+        .run(mapId, graphId, revision, JSON.stringify(routes));
+      return { revision, routes };
+    });
   }
   saveDraft(draft: AreaDraft) {
     this.db
@@ -508,6 +538,7 @@ export class Store {
       this.db.prepare('DELETE FROM coverage_walks WHERE map_id=?').run(id);
       this.db.prepare('DELETE FROM manual_coverage WHERE map_id=?').run(id);
       this.db.prepare('DELETE FROM map_geometry_drafts WHERE map_id=?').run(id);
+      this.db.prepare('DELETE FROM map_route_plans WHERE map_id=?').run(id);
       this.db.prepare('DELETE FROM map_graph_versions WHERE map_id=?').run(id);
       this.db.prepare('DELETE FROM map_graphs WHERE map_id=?').run(id);
       this.db.prepare('DELETE FROM invites WHERE map_id=?').run(id);
