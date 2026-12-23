@@ -236,6 +236,36 @@ test('admin can grant beta access by Google account email', async ({ page }) => 
     'This email is already on the beta access list.',
   );
 });
+for (const { width, admin } of [
+  { width: 320, admin: false },
+  { width: 390, admin: true },
+  { width: 433, admin: false },
+  { width: 497, admin: false },
+]) {
+  test(`mobile account controls stay in the header row at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await workspace(page, admin);
+    await page.goto('/app/maps');
+    const header = page.getByRole('banner');
+    const menu = header.getByRole('button', { name: 'Toggle navigation' });
+    const access = header.getByText(admin ? 'Admin' : 'Member', { exact: true });
+    const signOut = header.getByRole('button', { name: 'Sign out', exact: true });
+    await expect(menu).toBeVisible();
+    await expect(access).toBeVisible();
+    await expect(signOut).toBeVisible();
+    const [navBox, accessBox, signOutBox] = await Promise.all(
+      [menu, access, signOut].map(async (item) => (await item.boundingBox())!),
+    );
+    const centerY = ({ y, height }: { y: number; height: number }) => y + height / 2;
+    expect(centerY(accessBox)).toBeCloseTo(centerY(navBox), 0);
+    expect(centerY(signOutBox)).toBeCloseTo(centerY(navBox), 0);
+    expect(accessBox.x).toBeGreaterThanOrEqual(navBox.x + navBox.width);
+    expect(signOutBox.x).toBeGreaterThanOrEqual(accessBox.x + accessBox.width);
+    expect(signOutBox.x + signOutBox.width).toBeLessThanOrEqual(width);
+    expect(signOutBox.x + signOutBox.width).toBeGreaterThanOrEqual(width - 24);
+  });
+}
+
 test('mobile navigation opens and pages do not overflow', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await workspace(page);

@@ -218,7 +218,7 @@ export default function MapsPage() {
               </Group>
               {opened.graphId && (
                 <Suspense fallback={<Loading />}>
-                  <MapCoverage map={opened} />
+                  <MapCoverage key={opened.id} mapId={opened.id} />
                 </Suspense>
               )}
             </>

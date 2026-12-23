@@ -223,6 +223,31 @@ export class Store {
       (a, b) => a - b,
     );
   }
+  mapCoverageWalks(user: Account, mapId: string, packet: MapPacket) {
+    // Match the fingerprint used by shared coverage, including equivalent graph versions.
+    return this.db
+      .prepare(
+        `SELECT id,account_id,confirmed_ids,stopped_at FROM coverage_walks w
+        WHERE map_id=? AND graph_fingerprint=? AND (?=1 OR account_id=?)
+          AND NOT EXISTS (SELECT 1 FROM coverage_walk_undos u WHERE u.walk_id=w.id)
+          AND NOT EXISTS (SELECT 1 FROM coverage_walk_hides h WHERE h.walk_id=w.id AND h.account_id=?)
+        ORDER BY stopped_at DESC,id`,
+      )
+      .all(mapId, packet.descriptor.graphFingerprint, Number(user.isAdmin), user.id, user.id)
+      .flatMap((row) => {
+        const confirmedChunkIds = JSON.parse(String(row.confirmed_ids)) as number[];
+        if (!confirmedChunkIds.length) return [];
+        return [
+          {
+            id: String(row.id),
+            isOwn: row.account_id === user.id,
+            stoppedAtMs: Number(row.stopped_at),
+            confirmedChunkIds,
+            confirmedLengthM: coveredLength(confirmedChunkIds, packet),
+          },
+        ];
+      });
+  }
   exportCoverage(map: MapRow) {
     const currentGraphId = this.mapGraph(map.id);
     const versions = this.db

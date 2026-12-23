@@ -30,9 +30,13 @@ export function RoadwayMap({
   position,
   fill = false,
   followLocation = false,
+  showLiveMatch = false,
   routeChunkIds,
 }: {
-  progress?: Pick<LocalProgress, 'graphFingerprint' | 'confirmedChunkIds'> | null;
+  progress?:
+    | (Pick<LocalProgress, 'graphFingerprint' | 'confirmedChunkIds'> &
+        Partial<Pick<LocalProgress, 'tentativeChunkIds'>>)
+    | null;
   saved?: boolean;
   sharedIds?: readonly number[];
   height?: number;
@@ -40,6 +44,7 @@ export function RoadwayMap({
   position?: [number, number];
   fill?: boolean;
   followLocation?: boolean;
+  showLiveMatch?: boolean;
   routeChunkIds?: readonly number[];
   onInteractionChange?: (active: boolean) => void;
 }) {
@@ -112,6 +117,7 @@ export function RoadwayMap({
     setSelection({ graph: overlay?.graphFingerprint ?? '', id });
   const compatible = progress?.graphFingerprint === overlay?.graphFingerprint;
   const confirmed = compatible ? (progress?.confirmedChunkIds ?? []) : [];
+  const tentative = showLiveMatch && compatible ? (progress?.tentativeChunkIds ?? []) : [];
   const selected = useMemo(
     () =>
       overlay && selectedId !== null
@@ -279,6 +285,16 @@ export function RoadwayMap({
                     paint={{ 'line-color': tokens.map.casing, 'line-width': 10 }}
                   />
                   <Layer
+                    id="pathmark-live-match"
+                    type="line"
+                    filter={['in', ['get', 'chunkId'], ['literal', tentative]]}
+                    paint={{
+                      'line-color': tokens.map.liveMatch,
+                      'line-width': 8,
+                      'line-dasharray': [1, 1],
+                    }}
+                  />
+                  <Layer
                     id={ROADWAY_PIECES_LAYER_ID}
                     type="line"
                     paint={productPiecePaint(confirmed, sharedIds)}
@@ -388,6 +404,11 @@ export function RoadwayMap({
                 <KeyItem color={tokens.map.coveredOther}>Shared coverage at last check</KeyItem>
               )}
               {progress && <KeyItem color={tokens.map.currentWalk}>Covered on this walk</KeyItem>}
+              {showLiveMatch && (
+                <KeyItem color={tokens.map.liveMatch} dashed>
+                  Live match · not confirmed
+                </KeyItem>
+              )}
               {!routeChunkIds && (
                 <KeyItem color={tokens.map.context} dashed>
                   Other roads and paths (not counted)

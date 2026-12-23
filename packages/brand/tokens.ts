@@ -20,6 +20,7 @@ export const designTokens = {
     currentWalk: brand.green,
     coveredOther: '#687567',
     context: '#687567',
+    liveMatch: '#67478c',
     selection: '#2457c5',
     casing: '#ffffff',
   },

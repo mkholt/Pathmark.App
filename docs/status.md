@@ -6,7 +6,9 @@ This register separates implemented software from deployment and field acceptanc
 
 - [Layout plan and reference mock](design/layout-plan.md): web opens on Maps, with map detail,
   reporting, and management separated. Setup and coverage review keep road stretches beside the
-  map on desktop and stack them on narrow screens.
+  map on desktop and stack them on narrow screens. The mobile web header keeps the access badge
+  and **Sign out** on the same row as the navigation toggle, using the roadmark alone on the
+  narrowest screens.
 - The Android home screen is titled **Pathmark** and lists only areas with reviewed maps.
   Area detail keeps the selected area’s name. Map creation, editing, and drafts stay on the web.
   Whole-area walks follow the walker until map interaction; route walks start fitted to their route. The recenter icon starts or resumes follow. It uses a local-only position marker and a display-only road estimate, neither of which
@@ -14,6 +16,12 @@ This register separates implemented software from deployment and field acceptanc
   Verify camera centering, GPS road-name accuracy, map gestures, and safe-area Stop on a signed APK.
 
 ## Current implementation
+
+- Reviewed map details list contributing walks for the displayed coverage. Walkers see their
+  own contributing walks; admins can see other walkers’ contributions. Undone walks do not count
+  or appear here. Hiding a walk removes it from the viewer’s list without changing shared coverage.
+  Selecting a walk highlights its confirmed roadway sections. Manual coverage still counts toward
+  the map total but is not a walk.
 
 - Reviewed web maps support route planning: creators and admins can preview a length-balanced split
   or manually assign and name routes; walkers can view the saved plan. Every required roadway
@@ -61,7 +69,11 @@ This register separates implemented software from deployment and field acceptanc
   the key. Verify rendering, taps, Android Back, TalkBack and large text on a signed APK under UX-01.
   December 19, 2026: Android bundle export passed; native lint and device checks were not completed
   in this Linux workspace, which lacks the Android toolchain.
-- Matching: conservative rolling HMM on immutable graph/policy/settings identities; confirmed roadway intervals/IDs only.
+- Matching: conservative rolling HMM on immutable graph/policy/settings identities; confirmed roadway
+  intervals/IDs only are saved. Active Android walks show the volatile live match as a dashed halo
+  before its sections qualify for confirmed coverage. Analysis cadence and the confirmation lag are unchanged.
+  The whole-area road label allows a small sidewalk offset, distinguishes an unnamed road from an
+  uncertain result, and does not change what is matched or credited. Verify the halo, lag and labels on a signed APK.
 - Sharing: finalized walks on the device open for review before an explicit upload. They use the
   original graph and confirmed IDs only, and can be discarded while pending, even offline, by the
   original account on the original server. Discard removes the saved outbox entry, not already

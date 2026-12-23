@@ -295,7 +295,7 @@ test('creator-only import/review/publish preserves prior graph versions and isol
     await f.b.undoCoverageWalk({ id: receipt.id });
     const changedDraft = await f.a.importMapArea({
       id: map.id,
-      boundary: boundary(-73.9854, 40.75),
+      boundary: boundary(-73.9849, 40.75),
     });
     const changed = await f.a.publishMapArea({
       id: map.id,
@@ -308,6 +308,9 @@ test('creator-only import/review/publish preserves prior graph versions and isol
     assert.equal((await uploaded())?.canRestore, true);
     await f.b.restoreCoverageWalk({ id: receipt.id });
     assert.deepEqual((await f.b.getArea({ id: map.id })).sharedChunkIds, []);
+    const coverage = (await f.b.getMapCoverage({ id: map.id }))!;
+    assert.deepEqual(coverage.sharedChunkIds, []);
+    assert.deepEqual(coverage.walks, []);
     const unassigned = await f.a.createMap({ name: 'Another area' });
     await assert.rejects(f.b.getMapBundle({ id: unassigned.id, graphId: first.id }));
   } finally {

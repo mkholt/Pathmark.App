@@ -529,6 +529,86 @@ test('manual coverage is version-bound, private by entry and combined with GPS c
   }
 });
 
+test('map coverage shows contributing receipts only to their owner or an admin', async () => {
+  const f = fixture();
+  try {
+    const graph = samplePacket.descriptor;
+    const map = await f.a.createMap({ name: 'Coverage history', graphId: graph.id });
+    const other = await f.b.createMap({ name: 'Other map', graphId: graph.id, joinAsWalker: true });
+    const draft = await f.a.createMap({ name: 'Draft' });
+    const [walkSection, manualSection] = samplePacket.matcher.requiredChunkIds;
+    const input = { id: map.id };
+    const anonymous = appRouter.createCaller(f.context(null));
+    await assert.rejects(anonymous.getMapCoverage(input), isCode('UNAUTHORIZED'));
+    await assert.rejects(f.b.getMapCoverage(input), isCode('NOT_FOUND'));
+    assert.equal(await f.a.getMapCoverage({ id: draft.id }), null);
+    await f.b.joinMap({ token: (await f.a.createInvite(input)).token });
+
+    const payload = {
+      mapId: map.id,
+      graphId: graph.id,
+      graphFingerprint: graph.graphFingerprint,
+      policyFingerprint: graph.policyFingerprint,
+      settingsFingerprint: graph.settingsFingerprint,
+      startedAtMs: 1000,
+      stoppedAtMs: 2000,
+      localWalkId: 'synthetic-contribution',
+      confirmedChunkIds: [walkSection],
+    };
+    const receipt = await f.b.submitCoverage(payload);
+    await f.b.submitCoverage({ ...payload, mapId: other.id, localWalkId: 'synthetic-other' });
+    await f.b.submitCoverage({ ...payload, localWalkId: 'synthetic-empty', confirmedChunkIds: [] });
+    await f.b.createWalk({ ...input, name: 'Private record' });
+    await f.b.addManualCoverage({
+      mapId: map.id,
+      graphId: graph.id,
+      entryId: '00000000-0000-4000-8000-000000000051',
+      chunkIds: [manualSection],
+    });
+    // An overlapping walk is still a contribution, even if it adds no new shared sections.
+    const newer = await f.root.submitCoverage({ ...payload, stoppedAtMs: 3000 });
+    const ownWalk = {
+      id: receipt.id,
+      isOwn: true,
+      stoppedAtMs: payload.stoppedAtMs,
+      confirmedChunkIds: payload.confirmedChunkIds,
+      confirmedLengthM: receipt.confirmedLengthM,
+    };
+    const covered = (await f.b.getMapCoverage(input))!;
+    assert.deepEqual(covered.walks, [ownWalk]);
+    assert.deepEqual(covered.sharedChunkIds, [walkSection, manualSection]);
+    assert.deepEqual(await f.a.getMapCoverage(input), { ...covered, walks: [] });
+    assert.deepEqual((await f.root.getMapCoverage(input))!.walks, [
+      { ...ownWalk, id: newer.id, stoppedAtMs: 3000 },
+      { ...ownWalk, isOwn: false },
+    ]);
+
+    await f.b.setCoverageWalkHidden({ id: receipt.id, hidden: true });
+    assert.deepEqual(await f.b.getMapCoverage(input), { ...covered, walks: [] });
+    assert.ok((await f.root.getMapCoverage(input))!.walks.some((walk) => walk.id === receipt.id));
+    await f.b.setCoverageWalkHidden({ id: receipt.id, hidden: false });
+    await f.b.undoCoverageWalk({ id: receipt.id });
+    assert.deepEqual(await f.b.getMapCoverage(input), { ...covered, walks: [] });
+    assert.deepEqual((await f.root.getMapCoverage(input))!.walks, [
+      { ...ownWalk, id: newer.id, stoppedAtMs: 3000 },
+    ]);
+    await f.b.restoreCoverageWalk({ id: receipt.id });
+    assert.deepEqual(await f.b.getMapCoverage(input), covered);
+
+    const replacement = { ...graph, id: 'synthetic-equivalent-coverage' };
+    f.store.registerGraph({ ...samplePacket, descriptor: replacement }, true);
+    await f.a.assignMapGraph({ ...input, graphId: replacement.id });
+    assert.deepEqual(await f.b.getMapCoverage(input), {
+      ...covered,
+      sharedChunkIds: [walkSection],
+    });
+    f.store.db.prepare('DELETE FROM access WHERE map_id=? AND account_id=?').run(map.id, f.bob.id);
+    await assert.rejects(f.b.getMapCoverage(input), isCode('NOT_FOUND'));
+  } finally {
+    f.store.close();
+  }
+});
+
 test('map managers export aggregate coverage by version and delete only the target map', async () => {
   const f = fixture();
   try {

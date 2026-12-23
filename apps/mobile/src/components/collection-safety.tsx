@@ -150,7 +150,11 @@ export function CollectionSafety({ children }: { children: ReactNode }) {
               ? 'Waiting for location'
               : route
                 ? 'Route walk in progress'
-                : (road ?? 'No road detected');
+                : road === undefined
+                  ? 'Road not identified'
+                  : road === null
+                    ? 'Near an unnamed road'
+                    : `Near ${road}`;
   const show = active || error || message || saveError || stopError;
   return (
     <WalkDisplay.Provider value={{ ...trackingState, confirmedLengthM, position: fix?.coordinate }}>
@@ -175,7 +179,7 @@ export function CollectionSafety({ children }: { children: ReactNode }) {
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.space.md }}>
               <View style={{ flex: 1 }}>
                 {active && !error && !stopError && (
-                  <Text accessibilityLiveRegion="polite" style={styles.heading}>
+                  <Text selectable accessibilityLiveRegion="polite" style={styles.heading}>
                     {current}
                   </Text>
                 )}

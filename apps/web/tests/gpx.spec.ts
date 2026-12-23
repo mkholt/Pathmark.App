@@ -67,6 +67,14 @@ async function workspace(page: Page, { changed = false, retry = false } = {}) {
         { ...map, id: 'draft-map', name: 'Draft map', graphId: null },
       ]);
     if (path === 'listGraphs') return reply([]);
+    if (path === 'getMapCoverage')
+      return reply({
+        bounds: packet.overlay.bounds,
+        pieces: packet.overlay.pieces,
+        requiredChunkCount: packet.overlay.requiredChunkCount,
+        sharedChunkIds: [],
+        walks: [],
+      } satisfies RouterOutputs['getMapCoverage']);
     if (path === 'getMapBundle') return reply(packet);
     if (path === 'getArea')
       return reply({
