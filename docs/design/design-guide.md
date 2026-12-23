@@ -102,6 +102,7 @@ Maps describe **roadway alignments visited**, not houses, postboxes, deliveries 
 | Confirmed sections from this walk | Green, solid          | This walk · confirmed locally, unless acknowledged by server |
 | Other covered roadway             | Gray, solid           | Shared coverage, with sync status                            |
 | Context path                      | Gray, dashed          | Context · not a target                                       |
+| Live match (Android)              | Purple, dashed halo    | Live match · not confirmed                                  |
 | Selected road segment             | Blue emphasis or halo | Selected; preserve its coverage state in the detail          |
 
 In area setup, draw exclusions as unfilled holes with dashed blue outlines. Preview only eligible roadway spans in amber; excluded spans may appear as context.
@@ -111,7 +112,7 @@ Use a contrasting road casing/halo and a text legend. Selection changes inspecti
 
 On the web route planner, highlight the selected route in blue and show other roadway sections in neutral muted text color. Use a text legend and show route names and section assignments in the list. Route assignment does not indicate coverage.
 
-In an Android route walk, fit the map to the selected route before following the location. Show only its coverage sections, using the usual coverage colors and labels. Keep the map key, basemap attribution and Stop available.
+In an Android route walk, fit the map to the selected route before following the location. Show only its coverage sections, using the usual coverage colors and labels. Keep the map key, basemap attribution and Stop available. On active walks, a dashed live-match halo previews the rolling match without changing the underlying coverage color, counts or sharing. The whole-area walk’s “Near …” label is a separate estimate from the latest usable location and reviewed road geometry, not evidence of traversal.
 
 On mobile, a tap highlights the reviewed road segment and opens a dismissible map popover with its name, length and coverage. Use a labeled icon button for the map key and keep attribution in the map, with credit in the key when only the saved geometry is shown. Area cards may use a boundary silhouette without a basemap; it does not show coverage and should not use map-status colors.
 

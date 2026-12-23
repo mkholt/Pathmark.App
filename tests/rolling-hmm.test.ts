@@ -64,10 +64,18 @@ test('rolling HMM confirms only mature traversal before Stop and reconciles save
   const m = new RollingMatcher(graph, 'walk', policy);
   for (const f of fixes.slice(0, 15)) m.ingest(f);
   assert.deepEqual(m.checkpoint().confirmedChunkIds, []);
+  assert.ok(m.tentativeChunkIds().length > 0, 'show a live match before any chunk matures');
+  assert.deepEqual(
+    RollingMatcher.restore(graph, 'walk', m.checkpoint(), policy).tentativeChunkIds(),
+    [],
+    'live match is not persisted',
+  );
   for (const f of fixes.slice(15)) m.ingest(f);
   const before = m.checkpoint();
   assert.ok(before.confirmedChunkIds.length > 0);
   assert.ok(!before.confirmedChunkIds.includes(20));
+  assert.ok(m.tentativeChunkIds().some((id) => id > Math.max(...before.confirmedChunkIds)));
+  assert.ok(m.tentativeChunkIds().every((id) => !before.confirmedChunkIds.includes(id)));
   assert.throws(() => m.finalize(), /Stop/);
   m.seal();
   assert.deepEqual(m.tentativeChunkIds(), []);
