@@ -110,9 +110,17 @@ export default function Layout({ children }: { children: ReactNode }) {
             padding={{ base: 'md', sm: 'xl' }}
           >
             <AppShell.Header>
-              <Group h="100%" px="xl" justify="space-between">
-                <Group>
+              <Group
+                className="workspace-header-row"
+                h="100%"
+                px={{ base: 'md', sm: 'xl' }}
+                gap="sm"
+                justify="space-between"
+                wrap="nowrap"
+              >
+                <Group gap="sm" wrap="nowrap" flex="none">
                   <Burger
+                    className="workspace-header-action"
                     opened={opened}
                     onClick={toggle}
                     hiddenFrom="sm"
@@ -121,14 +129,16 @@ export default function Layout({ children }: { children: ReactNode }) {
                   />
                   <Brand />
                 </Group>
-                <Group gap="sm">
-                  <Text size="sm" visibleFrom="sm">
+                <Group gap="sm" wrap="nowrap" miw={0}>
+                  <Text size="sm" visibleFrom="sm" truncate>
                     {session.name || 'Your workspace'}
                   </Text>
-                  <Badge variant="light" color={session.isAdmin ? 'forest' : 'gray'}>
+                  <Badge flex="none" variant="light" color={session.isAdmin ? 'forest' : 'gray'}>
                     {session.isAdmin ? 'Admin' : 'Member'}
                   </Badge>
                   <Button
+                    className="workspace-header-action"
+                    flex="none"
                     variant="subtle"
                     color="gray"
                     size="xs"
@@ -222,9 +232,9 @@ export default function Layout({ children }: { children: ReactNode }) {
 }
 function Brand() {
   return (
-    <Group gap={10}>
-      <img src={roadMark} width={36} height={36} alt="" aria-hidden="true" />
-      <Text fw={750} size="xl" c={brand.ink}>
+    <Group gap={10} wrap="nowrap" role="img" aria-label="Pathmark">
+      <img src={roadMark} width={36} height={36} alt="" />
+      <Text className="workspace-wordmark" fw={750} size="xl" c={brand.ink}>
         Pathmark
       </Text>
     </Group>

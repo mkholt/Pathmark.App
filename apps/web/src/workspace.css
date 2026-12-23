@@ -14,6 +14,17 @@ body {
   border-color: var(--pathmark-border);
 }
 
+.workspace-header-action {
+  min-width: var(--pathmark-target-web);
+  min-height: var(--pathmark-target-web);
+}
+@media (max-width: 31rem) {
+  /* The labelled roadmark stands alone when the full wordmark would crowd account controls. */
+  .workspace-header-row .workspace-wordmark {
+    display: none;
+  }
+}
+
 .eyebrow {
   font-size: 11px;
   font-weight: 700;
