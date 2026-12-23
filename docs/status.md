@@ -6,7 +6,9 @@ This register separates implemented software from deployment and field acceptanc
 
 - [Layout plan and reference mock](design/layout-plan.md): web opens on Maps, with map detail,
   reporting, and management separated. Setup and coverage review keep road stretches beside the
-  map on desktop and stack them on narrow screens.
+  map on desktop and stack them on narrow screens. The mobile web header keeps the access badge
+  and **Sign out** on the same row as the navigation toggle, using the roadmark alone on the
+  narrowest screens.
 - The Android home screen is titled **Pathmark** and lists only areas with reviewed maps.
   Area detail keeps the selected area’s name. Map creation, editing, and drafts stay on the web.
   Whole-area walks follow the walker until map interaction; route walks start fitted to their route. The recenter icon starts or resumes follow. It uses a local-only position marker and a display-only road estimate, neither of which
