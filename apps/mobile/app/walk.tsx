@@ -35,6 +35,7 @@ export default function WalkRoute() {
           routeChunkIds={walk?.route?.chunkIds}
           fill
           followLocation
+          showLiveMatch={status?.phase === 'tracking' && status.providerActive}
           packet={walk ? mapPacket : null}
           progress={walk ? progress : null}
           position={walk ? position : undefined}

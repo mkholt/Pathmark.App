@@ -61,7 +61,11 @@ This register separates implemented software from deployment and field acceptanc
   the key. Verify rendering, taps, Android Back, TalkBack and large text on a signed APK under UX-01.
   December 19, 2026: Android bundle export passed; native lint and device checks were not completed
   in this Linux workspace, which lacks the Android toolchain.
-- Matching: conservative rolling HMM on immutable graph/policy/settings identities; confirmed roadway intervals/IDs only.
+- Matching: conservative rolling HMM on immutable graph/policy/settings identities; confirmed roadway
+  intervals/IDs only are saved. Active Android walks show the volatile live match as a dashed halo
+  before its sections qualify for confirmed coverage. Analysis cadence and the confirmation lag are unchanged.
+  The whole-area road label allows a small sidewalk offset, distinguishes an unnamed road from an
+  uncertain result, and does not change what is matched or credited. Verify the halo, lag and labels on a signed APK.
 - Sharing: finalized walks on the device open for review before an explicit upload. They use the
   original graph and confirmed IDs only, and can be discarded while pending, even offline, by the
   original account on the original server. Discard removes the saved outbox entry, not already

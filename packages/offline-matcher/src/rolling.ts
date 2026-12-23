@@ -347,11 +347,9 @@ export class RollingMatcher {
     this.latest = null;
   }
   tentativeChunkIds(): number[] {
-    return this.sealed
-      ? []
-      : (this.latest?.relevanceSupportedChunkIds ?? []).filter(
-          (id) => !rollingChunkIds(this.graph, this.confirmed).includes(id),
-        );
+    if (this.sealed || !this.latest?.relevanceSupportedChunkIds.length) return [];
+    const confirmed = new Set(rollingChunkIds(this.graph, this.confirmed));
+    return this.latest.relevanceSupportedChunkIds.filter((id) => !confirmed.has(id));
   }
   stats() {
     return {
