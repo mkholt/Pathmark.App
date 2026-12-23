@@ -74,11 +74,7 @@ export function MapCoverage({ mapId }: { mapId: string }) {
             })}
           </Stack>
         ) : (
-          <Text size="sm">
-            {session.isAdmin
-              ? 'No uploaded walks contributed to this coverage yet.'
-              : 'None of your uploaded walks contributed to this coverage yet.'}
-          </Text>
+          <Text size="sm">No contributing walks to show.</Text>
         )}
       </Stack>
     </Stack>

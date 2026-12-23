@@ -56,6 +56,7 @@ interface WalkRow {
 const normalizeEmail = (email: string) => email.trim().toLowerCase();
 const hasBetaAccess = `is_admin=1 OR EXISTS (SELECT 1 FROM beta_access WHERE account_id=accounts.id)`;
 const hash = (value: string) => createHash('sha256').update(value).digest('hex');
+const walkKey = (owner: string, id: string) => hash(JSON.stringify([owner, id]));
 
 // Single-instance SQLite store.
 export class Store {
@@ -80,6 +81,9 @@ export class Store {
       CREATE TABLE IF NOT EXISTS map_graphs(map_id TEXT PRIMARY KEY REFERENCES maps(id), graph_id TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS map_route_plans(map_id TEXT NOT NULL REFERENCES maps(id), graph_id TEXT NOT NULL REFERENCES graph_packages(id), revision TEXT NOT NULL, routes TEXT NOT NULL, PRIMARY KEY(map_id,graph_id));
       CREATE TABLE IF NOT EXISTS coverage_walks(id TEXT PRIMARY KEY, account_id TEXT NOT NULL REFERENCES accounts(id), local_walk_id TEXT NOT NULL, map_id TEXT NOT NULL REFERENCES maps(id), graph_id TEXT NOT NULL, graph_fingerprint TEXT NOT NULL, payload_hash TEXT NOT NULL, confirmed_ids TEXT NOT NULL, started_at INTEGER NOT NULL, stopped_at INTEGER NOT NULL, received_at TEXT NOT NULL, UNIQUE(account_id,local_walk_id));
+      CREATE TABLE IF NOT EXISTS coverage_walk_hides(walk_id TEXT NOT NULL REFERENCES coverage_walks(id) ON DELETE CASCADE, account_id TEXT NOT NULL REFERENCES accounts(id), PRIMARY KEY(walk_id,account_id));
+      CREATE TABLE IF NOT EXISTS coverage_walk_undos(walk_id TEXT PRIMARY KEY REFERENCES coverage_walks(id) ON DELETE CASCADE);
+      CREATE TABLE IF NOT EXISTS deleted_coverage_walks(submission_digest TEXT PRIMARY KEY, receipt_digest TEXT NOT NULL UNIQUE);
       CREATE TABLE IF NOT EXISTS manual_coverage(id TEXT PRIMARY KEY, map_id TEXT NOT NULL REFERENCES maps(id), graph_id TEXT NOT NULL REFERENCES graph_packages(id), account_id TEXT NOT NULL REFERENCES accounts(id), chunk_ids TEXT NOT NULL, created_at TEXT NOT NULL);
       CREATE INDEX IF NOT EXISTS manual_coverage_map ON manual_coverage(map_id,graph_id);
       CREATE TABLE IF NOT EXISTS deleted_maps(map_id TEXT PRIMARY KEY REFERENCES maps(id));`);
@@ -210,7 +214,8 @@ export class Store {
   coverage(mapId: string, graph: MapPacket['descriptor']) {
     const rows = this.db
       .prepare(
-        `SELECT confirmed_ids AS ids FROM coverage_walks WHERE map_id=? AND graph_fingerprint=?
+        `SELECT confirmed_ids AS ids FROM coverage_walks w WHERE map_id=? AND graph_fingerprint=?
+          AND NOT EXISTS (SELECT 1 FROM coverage_walk_undos u WHERE u.walk_id=w.id)
         UNION ALL SELECT chunk_ids AS ids FROM manual_coverage WHERE map_id=? AND graph_id=?`,
       )
       .all(mapId, graph.graphFingerprint, mapId, graph.id);
@@ -222,11 +227,13 @@ export class Store {
     // Match the fingerprint used by shared coverage, including equivalent graph versions.
     return this.db
       .prepare(
-        `SELECT id,account_id,confirmed_ids,stopped_at FROM coverage_walks
+        `SELECT id,account_id,confirmed_ids,stopped_at FROM coverage_walks w
         WHERE map_id=? AND graph_fingerprint=? AND (?=1 OR account_id=?)
+          AND NOT EXISTS (SELECT 1 FROM coverage_walk_undos u WHERE u.walk_id=w.id)
+          AND NOT EXISTS (SELECT 1 FROM coverage_walk_hides h WHERE h.walk_id=w.id AND h.account_id=?)
         ORDER BY stopped_at DESC,id`,
       )
-      .all(mapId, packet.descriptor.graphFingerprint, Number(user.isAdmin), user.id)
+      .all(mapId, packet.descriptor.graphFingerprint, Number(user.isAdmin), user.id, user.id)
       .flatMap((row) => {
         const confirmedChunkIds = JSON.parse(String(row.confirmed_ids)) as number[];
         if (!confirmedChunkIds.length) return [];
@@ -320,6 +327,12 @@ export class Store {
     };
     const digest = hash(canonicalJson(normalized));
     return this.transaction(() => {
+      if (
+        this.db
+          .prepare('SELECT 1 FROM deleted_coverage_walks WHERE submission_digest=?')
+          .get(walkKey(user.id, input.localWalkId))
+      )
+        return 'deleted' as const;
       const existing = this.db
         .prepare(
           'SELECT id,payload_hash,received_at FROM coverage_walks WHERE account_id=? AND local_walk_id=?',
@@ -349,17 +362,33 @@ export class Store {
       return { id, receivedAt };
     });
   }
-  listCoverageWalks(user: Account) {
+  listCoverageWalks(user: Account, id?: string) {
     const rows = this.db
       .prepare(
-        'SELECT w.*,m.name AS map_name FROM coverage_walks w JOIN maps m ON m.id=w.map_id WHERE ?=1 OR w.account_id=? ORDER BY w.stopped_at DESC',
+        `SELECT w.*,m.name AS map_name,h.walk_id AS hidden,u.walk_id AS undone,active.graph_id AS current_graph_id
+         FROM coverage_walks w JOIN maps m ON m.id=w.map_id
+         LEFT JOIN map_graphs active ON active.map_id=w.map_id
+         LEFT JOIN coverage_walk_hides h ON h.walk_id=w.id AND h.account_id=?
+         LEFT JOIN coverage_walk_undos u ON u.walk_id=w.id
+         WHERE (?=1 OR w.account_id=?) AND (? IS NULL OR w.id=?) ORDER BY w.stopped_at DESC`,
       )
-      .all(Number(user.isAdmin), user.id);
+      .all(user.id, Number(user.isAdmin), user.id, id ?? null, id ?? null);
     return rows.map((row) => ({
       id: String(row.id),
       mapId: String(row.map_id),
       mapName: String(row.map_name),
+      mapVersionId: String(row.graph_id),
+      // Use the same identity as coverage(), not the version ID: unchanged roadways can be republished.
+      appliesToCurrentMap:
+        typeof row.current_graph_id === 'string' &&
+        this.graph(row.current_graph_id)?.descriptor.graphFingerprint === row.graph_fingerprint,
       isOwn: row.account_id === user.id,
+      hidden: row.hidden !== null,
+      undone: row.undone !== null,
+      canUndo: row.undone === null && this.canWalk(user, String(row.map_id)),
+      canRestore:
+        row.undone !== null &&
+        this.canRestoreCoverageWalk(user, String(row.map_id), String(row.graph_id)),
       startedAtMs: Number(row.started_at),
       stoppedAtMs: Number(row.stopped_at),
       receivedAt: String(row.received_at),
@@ -370,6 +399,67 @@ export class Store {
           )
         : 0,
     }));
+  }
+  private readableCoverageWalk(user: Account, id: string) {
+    return this.db
+      .prepare(
+        'SELECT map_id, graph_id, account_id, local_walk_id FROM coverage_walks WHERE id=? AND (?=1 OR account_id=?)',
+      )
+      .get(id, Number(user.isAdmin), user.id);
+  }
+  setCoverageWalkHidden(user: Account, id: string, hidden: boolean) {
+    if (!this.readableCoverageWalk(user, id)) return false;
+    this.db
+      .prepare(
+        hidden
+          ? 'INSERT OR IGNORE INTO coverage_walk_hides VALUES(?,?)'
+          : 'DELETE FROM coverage_walk_hides WHERE walk_id=? AND account_id=?',
+      )
+      .run(id, user.id);
+    return true;
+  }
+  undoCoverageWalk(user: Account, id: string) {
+    const walk = this.readableCoverageWalk(user, id);
+    if (!walk || !this.canWalk(user, String(walk.map_id))) return false;
+    // Keep the accepted receipt and idempotency key. A retried upload must not restore coverage.
+    this.db.prepare('INSERT OR IGNORE INTO coverage_walk_undos VALUES(?)').run(id);
+    return true;
+  }
+  private canRestoreCoverageWalk(user: Account, mapId: string, graphId: string) {
+    return this.canWalk(user, mapId) && this.hasMapVersion(mapId, graphId) && !!this.graph(graphId);
+  }
+  restoreCoverageWalk(user: Account, id: string) {
+    return this.transaction(() => {
+      const walk = this.readableCoverageWalk(user, id);
+      if (!walk || !this.canRestoreCoverageWalk(user, String(walk.map_id), String(walk.graph_id)))
+        return false;
+      this.db.prepare('DELETE FROM coverage_walk_undos WHERE walk_id=?').run(id);
+      return true;
+    });
+  }
+  wasCoverageWalkDeleted(user: Account, id: string) {
+    return !!this.db
+      .prepare('SELECT 1 FROM deleted_coverage_walks WHERE receipt_digest=?')
+      .get(walkKey(user.id, id));
+  }
+  deleteUndoneCoverageWalk(user: Account, id: string) {
+    return this.transaction(() => {
+      const walk = this.readableCoverageWalk(user, id);
+      if (!walk) return this.wasCoverageWalkDeleted(user, id) ? 'deleted' : 'missing';
+      // Delete only an undone receipt; stale screens must not remove active coverage.
+      const result = this.db
+        .prepare(
+          'DELETE FROM coverage_walks WHERE id=? AND EXISTS (SELECT 1 FROM coverage_walk_undos WHERE walk_id=?)',
+        )
+        .run(id, id);
+      if (!result.changes) return 'active';
+      // The walk, coverage IDs and visibility are gone. Keep only scoped hashes for retry/copy cleanup.
+      const owner = String(walk.account_id);
+      this.db
+        .prepare('INSERT INTO deleted_coverage_walks VALUES(?,?)')
+        .run(walkKey(owner, String(walk.local_walk_id)), walkKey(owner, id));
+      return 'deleted';
+    });
   }
   close() {
     this.db.close();

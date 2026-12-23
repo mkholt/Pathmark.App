@@ -583,6 +583,18 @@ test('map coverage shows contributing receipts only to their owner or an admin',
       { ...ownWalk, isOwn: false },
     ]);
 
+    await f.b.setCoverageWalkHidden({ id: receipt.id, hidden: true });
+    assert.deepEqual(await f.b.getMapCoverage(input), { ...covered, walks: [] });
+    assert.ok((await f.root.getMapCoverage(input))!.walks.some((walk) => walk.id === receipt.id));
+    await f.b.setCoverageWalkHidden({ id: receipt.id, hidden: false });
+    await f.b.undoCoverageWalk({ id: receipt.id });
+    assert.deepEqual(await f.b.getMapCoverage(input), { ...covered, walks: [] });
+    assert.deepEqual((await f.root.getMapCoverage(input))!.walks, [
+      { ...ownWalk, id: newer.id, stoppedAtMs: 3000 },
+    ]);
+    await f.b.restoreCoverageWalk({ id: receipt.id });
+    assert.deepEqual(await f.b.getMapCoverage(input), covered);
+
     const replacement = { ...graph, id: 'synthetic-equivalent-coverage' };
     f.store.registerGraph({ ...samplePacket, descriptor: replacement }, true);
     await f.a.assignMapGraph({ ...input, graphId: replacement.id });

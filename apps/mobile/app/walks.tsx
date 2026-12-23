@@ -1,14 +1,13 @@
-import { SavedWalkCard } from '@/components/saved-walk-card';
+import { openSavedWalk, SavedWalkCard } from '@/components/saved-walk-card';
 import { useLocalWalks } from '@/hooks/use-local-walks';
 import { useState } from 'react';
 import { Alert, Text, View } from 'react-native';
 import type { MobileApi, Walk } from '@/api/client';
-import { useResource } from '@/api/session';
+import { useResource, useSession } from '@/api/session';
 import { useMutation } from '@/api/use-mutation';
 import { Action, Field, Loading, Notice, PrivateScreen, Screen } from '@/components/ui';
 import { styles } from '@/theme';
-const loadShared = (api: MobileApi, signal: AbortSignal) =>
-  api.listCoverageWalks.query(undefined, { signal });
+import { loadUploadedWalks, UploadedWalkActions } from '@/components/uploaded-walk-actions';
 const load = (api: MobileApi, signal: AbortSignal) => api.listWalks.query(undefined, { signal });
 export default function WalksRoute() {
   return (
@@ -19,45 +18,77 @@ export default function WalksRoute() {
 }
 function Walks() {
   const result = useResource(load);
-  const shared = useResource(loadShared);
+  const shared = useResource(loadUploadedWalks);
+  const { offline } = useSession();
+  const [showHidden, setShowHidden] = useState(false);
   const local = useLocalWalks();
-  const saved = local.walks
-    .filter((walk) => walk.state !== 'collecting' && !!walk.payload)
-    .reverse();
-  const receipts = new Set(saved.map((walk) => walk.receipt?.id));
-  const remote = shared.data?.filter((walk) => !receipts.has(walk.id)) ?? [];
+  const saved = local.walks.filter((walk) => walk.state === 'pending' && !!walk.payload).reverse();
+  const byReceipt = new Map(
+    local.walks.flatMap((walk) => (walk.receipt ? ([[walk.receipt.id, walk]] as const) : [])),
+  );
+  const uploaded = shared.data?.filter((walk) => !walk.hidden || showHidden) ?? [];
   const loading = result.loading || shared.loading;
   return (
     <Screen>
       <Text accessibilityRole="header" style={styles.heading}>
-        Saved walks
+        Saved on this device
       </Text>
       {local.loading && <Loading />}
       <Notice error>{local.error}</Notice>
       {!local.loading && !local.error && !saved.length && (
-        <Notice>No walks saved on this device.</Notice>
+        <Notice>No walks waiting to upload on this device.</Notice>
       )}
       {saved.map((walk) => (
         <SavedWalkCard key={walk.localId} walk={walk} />
       ))}
-      {!!remote.length && (
-        <Text accessibilityRole="header" style={styles.heading}>
-          Other uploaded walks
-        </Text>
+      <Text accessibilityRole="header" style={styles.heading}>
+        Uploaded walks
+      </Text>
+      {offline ? (
+        <Notice>Reconnect to view your uploaded walk history.</Notice>
+      ) : (
+        <>
+          <Notice>Hide a walk from your history without changing shared coverage.</Notice>
+          {shared.loading && !shared.data && <Loading />}
+          <Notice error>{shared.error}</Notice>
+          {(showHidden || !!shared.data?.some((walk) => walk.hidden)) && (
+            <Action
+              secondary
+              title={showHidden ? 'Show only visible walks' : 'Show hidden walks'}
+              onPress={() => setShowHidden(!showHidden)}
+            />
+          )}
+          {shared.data && !uploaded.length && <Notice>No uploaded walks to show.</Notice>}
+          {uploaded.map((walk) => {
+            const savedWalk = byReceipt.get(walk.id);
+            return (
+              <View style={styles.card} key={walk.id}>
+                <Text selectable style={styles.heading}>
+                  {savedWalk?.name ?? walk.mapName}
+                </Text>
+                {savedWalk?.route && (
+                  <Text selectable style={styles.detail}>
+                    Route: {savedWalk.route.name}
+                  </Text>
+                )}
+                <Text selectable style={styles.detail}>
+                  {new Date(walk.stoppedAtMs).toLocaleString()} · {walk.confirmedLengthM.toFixed(0)}{' '}
+                  m confirmed
+                </Text>
+                {savedWalk && (
+                  <Action
+                    secondary
+                    icon="map"
+                    title="Review saved walk"
+                    onPress={() => openSavedWalk(savedWalk.localId)}
+                  />
+                )}
+                <UploadedWalkActions walk={walk} reload={shared.reload} loading={shared.loading} />
+              </View>
+            );
+          })}
+        </>
       )}
-      {remote.map((walk) => (
-        <View style={styles.card} key={walk.id}>
-          <Text selectable style={styles.heading}>
-            {walk.mapName}
-          </Text>
-          <Text selectable style={styles.detail}>
-            {new Date(walk.stoppedAtMs).toLocaleString()} · {walk.confirmedLengthM.toFixed(0)} m
-            confirmed
-          </Text>
-          <Notice>Shared coverage updated</Notice>
-        </View>
-      ))}
-      <Notice error>{shared.error}</Notice>
       <Text accessibilityRole="header" style={styles.heading}>
         Manual walk records
       </Text>

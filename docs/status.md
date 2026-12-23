@@ -17,10 +17,11 @@ This register separates implemented software from deployment and field acceptanc
 
 ## Current implementation
 
-- Reviewed map details list contributing walks for the displayed coverage. Walkers see their own
-  uploaded walks; admins can see all contributing walks for the map. Selecting a walk highlights
-  its confirmed roadway sections without changing shared coverage. Manual coverage still counts
-  toward the map total but is not a walk.
+- Reviewed map details list contributing walks for the displayed coverage. Walkers see their
+  own contributing walks; admins can see other walkers’ contributions. Undone walks do not count
+  or appear here. Hiding a walk removes it from the viewer’s list without changing shared coverage.
+  Selecting a walk highlights its confirmed roadway sections. Manual coverage still counts toward
+  the map total but is not a walk.
 
 - Reviewed web maps support route planning: creators and admins can preview a length-balanced split
   or manually assign and name routes; walkers can view the saved plan. Every required roadway
@@ -78,6 +79,18 @@ This register separates implemented software from deployment and field acceptanc
   original account on the original server. Discard removes the saved outbox entry, not already
   uploaded coverage, the tracking lifecycle, or separately opted-in private GPS recordings. Server
   receipts remain durable; there is no raw GPS endpoint. No persisted identifiers have changed.
+  Web and Android uploaded history can hide or unhide a receipt per signed-in account without changing
+  coverage. The owner with current walker access or an admin can undo a receipt’s contribution after
+  confirmation; overlaps with other walks or manual coverage stay covered. Undo retains the receipt and
+  prevents identical upload retries from restoring coverage. Authorized re-add restores the original
+  version-bound contribution. The confirmation says whether it counts on the current map, and web
+  uploaded history shows the walk’s map version ID. Permanently deleting an undone walk removes the
+  receipt and visibility state; only account-scoped digests remain to block stale uploads and let Android identify explicit
+  remote deletions. The app removes its local saved copy after deletion or on the next online saved
+  detail check. Separate private recordings are unaffected. Android uploaded history requires a
+  connection; pending walks still appear offline. No existing records or identifiers are migrated.
+  Android bundle export passed on December 23, 2026. Native lint and signed-APK checks of
+  management actions remain outstanding.
   Verify review and discard offline, then successful and rejected uploads on a signed APK under SHARE-01.
 - Web GPX reporting: Maps can match timestamped GPX tracks in the browser and share confirmed roadway IDs
   after explicit review. Files and raw coordinates are not sent to the backend. This does not establish field accuracy.

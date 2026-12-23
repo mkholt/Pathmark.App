@@ -181,6 +181,13 @@ export class ParticipantStore {
     );
     return result.changes === 1;
   }
+  async removeUploadedCopy(owner: string, receiptId: string) {
+    await this.db.runAsync(
+      "DELETE FROM participant_walks WHERE owner=? AND state='shared' AND json_extract(receipt,'$.id')=?",
+      this.owner(owner),
+      receiptId,
+    );
+  }
   async acknowledge(owner: string, localId: string, receipt: Outputs['submitCoverage']) {
     await this.db.runAsync(
       "UPDATE participant_walks SET state='shared',receipt=? WHERE owner=? AND local_id=? AND state='pending'",
@@ -212,7 +219,7 @@ export async function fetchAndCacheArea(
   return { area: fresh, offline: false };
 }
 
-export type WalkShareRejection = 'unavailable' | 'conflict' | 'invalid';
+export type WalkShareRejection = 'unavailable' | 'conflict' | 'invalid' | 'deleted';
 export type WalkShareRejections = Partial<Record<string, WalkShareRejection>>;
 
 export async function shareForOwner(

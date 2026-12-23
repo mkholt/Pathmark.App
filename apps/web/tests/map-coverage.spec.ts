@@ -53,9 +53,7 @@ test('history can be retried and aggregate coverage can exist without a visible 
   await expect(page.getByRole('alert')).toContainText('The request failed.');
   await page.getByRole('button', { name: 'Try again' }).click();
   const history = page.getByRole('region', { name: 'Contributing walks' });
-  await expect(
-    history.getByText('None of your uploaded walks contributed to this coverage yet.'),
-  ).toBeVisible();
+  await expect(history.getByText('No contributing walks to show.')).toBeVisible();
   await expect(page.getByText(`2 of ${requiredChunkCount} roadway sections covered`)).toBeVisible();
 });
 

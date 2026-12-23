@@ -84,6 +84,8 @@ export function walkShareRejection(error: unknown): WalkShareRejection | undefin
       return 'unavailable';
     case 'CONFLICT':
       return 'conflict';
+    case 'PRECONDITION_FAILED':
+      return 'deleted';
     case 'BAD_REQUEST':
       return 'invalid';
   }

@@ -15,6 +15,7 @@ import {
 import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { useAction, useApi, useResource, useSession } from '../../../src/api';
 import { Empty, Failure, Loading, PageHeading } from '../../../src/components';
+import { UploadedWalks } from '../../../src/uploaded-walks';
 export default function WalksPage() {
   const api = useApi();
   const walks = useResource(
@@ -51,9 +52,12 @@ export default function WalksPage() {
           </Button>
         }
       >
-        Manual records only. No GPS collection or phone sync.
+        Manage manual walk records and uploaded coverage.
         {session.isAdmin ? ' Admin access includes all records.' : ''}
       </PageHeading>
+      <Title order={2} mb="sm">
+        Manual walk records
+      </Title>
       <Failure
         message={walks.error || maps.error}
         retry={() => {
@@ -110,11 +114,13 @@ export default function WalksPage() {
       ) : (
         !walks.error && (
           <Empty title="No walk records yet">
-            Join a map as a walker, then add a record here. Walks recorded on your phone are not
-            synced yet.
+            Join a map as a walker, then add a manual record here.
           </Empty>
         )
       )}
+      <Stack mt="xl">
+        <UploadedWalks />
+      </Stack>
       <Modal
         opened={editor !== null}
         onClose={() => {

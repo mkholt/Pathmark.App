@@ -288,6 +288,11 @@ export const appRouter = t.router({
       });
     }
     const receipt = ctx.store.submitCoverage(ctx.user, input);
+    if (receipt === 'deleted')
+      throw new TRPCError({
+        code: 'PRECONDITION_FAILED',
+        message: 'This walk was deleted and cannot be uploaded again.',
+      });
     if (!receipt) {
       ctx.diagnostics?.count('coverage_payload_conflict');
       throw new TRPCError({
@@ -298,6 +303,34 @@ export const appRouter = t.router({
     return { ...receipt, confirmedLengthM: coveredLength(input.confirmedChunkIds, packet) };
   }),
   listCoverageWalks: authenticated.query(({ ctx }) => ctx.store.listCoverageWalks(ctx.user)),
+  setCoverageWalkHidden: mutation
+    .input(z.object({ id, hidden: z.boolean() }).strict())
+    .mutation(({ ctx, input }) => {
+      if (!ctx.store.setCoverageWalkHidden(ctx.user, input.id, input.hidden)) return denied();
+      return null;
+    }),
+  undoCoverageWalk: mutation.input(z.object({ id }).strict()).mutation(({ ctx, input }) => {
+    if (!ctx.store.undoCoverageWalk(ctx.user, input.id)) return denied();
+    return null;
+  }),
+  getCoverageWalk: authenticated.input(z.object({ id }).strict()).query(({ ctx, input }) => {
+    const walk = ctx.store.listCoverageWalks(ctx.user, input.id).at(0) ?? null;
+    return { walk, deleted: !walk && ctx.store.wasCoverageWalkDeleted(ctx.user, input.id) };
+  }),
+  restoreCoverageWalk: mutation.input(z.object({ id }).strict()).mutation(({ ctx, input }) => {
+    if (!ctx.store.restoreCoverageWalk(ctx.user, input.id)) return denied();
+    return null;
+  }),
+  deleteUndoneCoverageWalk: mutation.input(z.object({ id }).strict()).mutation(({ ctx, input }) => {
+    const result = ctx.store.deleteUndoneCoverageWalk(ctx.user, input.id);
+    if (result === 'missing') return denied();
+    if (result === 'active')
+      throw new TRPCError({
+        code: 'CONFLICT',
+        message: 'Undo this walk’s coverage before deleting it.',
+      });
+    return null;
+  }),
   getMapBundle: authenticated
     .input(z.object({ id, graphId: graphIdSchema.optional() }).strict())
     .query(({ ctx, input }) => {

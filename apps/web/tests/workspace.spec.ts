@@ -59,6 +59,7 @@ async function workspace(
       return reply(maps.at(-1));
     }
     if (path === 'listWalks' && method === 'GET') return reply(walks);
+    if (path === 'listCoverageWalks' && method === 'GET') return reply([]);
     if (path === 'updateWalk' && method === 'POST') {
       walks[0].name = (route.request().postDataJSON() as RouterInputs['updateWalk']).name;
       return reply(null);
@@ -363,4 +364,126 @@ test('the client build excludes server-only storage and authentication libraries
     for (const marker of ['node:sqlite', 'PRAGMA foreign_keys', 'google-auth-library'])
       expect(text).not.toContain(marker);
   }
+});
+
+test('uploaded history supports hide, undo, re-add, and permanent deletion', async ({ page }) => {
+  await workspace(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const walk: RouterOutputs['listCoverageWalks'][number] = {
+    id: '00000000-0000-4000-8000-000000000001',
+    mapId: walkerMap.id,
+    mapName: walkerMap.name,
+    mapVersionId: `synthetic-${'v'.repeat(90)}`,
+    appliesToCurrentMap: true,
+    isOwn: true,
+    hidden: false,
+    undone: false,
+    canUndo: true,
+    canRestore: false,
+    startedAtMs: 1000,
+    stoppedAtMs: 2000,
+    receivedAt: new Date(3000).toISOString(),
+    confirmedLengthM: 50,
+  };
+  let attempts = 0;
+  let deleted = false;
+  await page.route('**/api/trpc/listCoverageWalks', (route) =>
+    route.fulfill({ json: { result: { data: deleted ? [] : [walk] } } }),
+  );
+  await page.route('**/api/trpc/setCoverageWalkHidden', (route) => {
+    const input = route.request().postDataJSON() as RouterInputs['setCoverageWalkHidden'];
+    expect(input).toEqual({ id: walk.id, hidden: !walk.hidden });
+    expect(route.request().headers()['x-csrf-token']).toBe('synthetic-csrf');
+    walk.hidden = input.hidden;
+    return route.fulfill({ json: { result: { data: null } } });
+  });
+  await page.route('**/api/trpc/undoCoverageWalk', (route) => {
+    expect(route.request().postDataJSON()).toEqual({ id: walk.id });
+    expect(route.request().headers()['x-csrf-token']).toBe('synthetic-csrf');
+    if (++attempts === 1) return route.fulfill({ status: 500 });
+    walk.undone = true;
+    walk.canUndo = false;
+    walk.canRestore = true;
+    return route.fulfill({ json: { result: { data: null } } });
+  });
+  await page.route('**/api/trpc/restoreCoverageWalk', (route) => {
+    expect(route.request().postDataJSON()).toEqual({ id: walk.id });
+    expect(route.request().headers()['x-csrf-token']).toBe('synthetic-csrf');
+    walk.undone = false;
+    walk.canRestore = false;
+    walk.canUndo = true;
+    return route.fulfill({ json: { result: { data: null } } });
+  });
+  await page.route('**/api/trpc/deleteUndoneCoverageWalk', (route) => {
+    expect(route.request().postDataJSON()).toEqual({ id: walk.id });
+    expect(route.request().headers()['x-csrf-token']).toBe('synthetic-csrf');
+    expect(walk.undone).toBe(true);
+    deleted = true;
+    return route.fulfill({ json: { result: { data: null } } });
+  });
+  await page.goto('/app/walks');
+  const name = page.getByRole('heading', { name: walk.mapName });
+  await expect(
+    page.getByText(`Map version ID: ${walk.mapVersionId}`, { exact: true }),
+  ).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
+    true,
+  );
+  await page.getByRole('button', { name: 'Hide walk', exact: true }).click();
+  await expect(name).toHaveCount(0);
+  await page.reload();
+  await page.getByLabel('Show hidden walks').check();
+  await expect(name).toBeVisible();
+  await page.getByRole('button', { name: 'Unhide walk' }).click();
+  await expect(page.getByRole('button', { name: 'Hide walk', exact: true })).toBeVisible();
+  expect(attempts).toBe(0);
+  const undo = page.getByRole('button', { name: 'Undo coverage' });
+  await undo.click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByText('Sections covered by other', { exact: false })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(attempts).toBe(0);
+  await undo.click();
+  const confirm = dialog.getByRole('button', { name: 'Undo coverage' });
+  await confirm.click();
+  await expect(dialog.getByText('The request failed. Try again.')).toBeVisible();
+  await confirm.click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByText('Coverage undone', { exact: true })).toBeVisible();
+  await expect(undo).toHaveCount(0);
+  await expect(name).toBeVisible();
+  const reAdd = page.getByRole('button', { name: 'Re-add coverage' });
+  const remove = page.getByRole('button', { name: 'Delete walk', exact: true });
+  await reAdd.click();
+  await expect(
+    dialog.getByText('This restores the walk’s coverage on the current map.'),
+  ).toBeVisible();
+  await dialog.getByRole('button', { name: 'Re-add coverage' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(undo).toBeVisible();
+  await expect(remove).toHaveCount(0);
+  await undo.click();
+  await confirm.click();
+  await expect(dialog).toHaveCount(0);
+  walk.appliesToCurrentMap = false;
+  await page.reload();
+  await reAdd.click();
+  await expect(
+    dialog.getByText('It won’t count on the current map', { exact: false }),
+  ).toBeVisible();
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(dialog).toHaveCount(0);
+  await remove.click();
+  await expect(dialog.getByText('permanently deletes', { exact: false })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(name).toBeVisible();
+  expect(deleted).toBe(false);
+  await remove.click();
+  await dialog.getByRole('button', { name: 'Delete walk' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(name).toHaveCount(0);
+  await page.reload();
+  await expect(reAdd).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Weekend walk' })).toBeVisible();
 });

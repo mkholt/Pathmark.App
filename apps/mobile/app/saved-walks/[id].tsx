@@ -1,11 +1,13 @@
 import { useCallback, useRef, useState } from 'react';
 import { Alert, Text, View, useWindowDimensions } from 'react-native';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
+import type { MobileApi } from '@/api/client';
 import { useResource, useSession } from '@/api/session';
 import { useMutation } from '@/api/use-mutation';
-import { discardPending, sharePending } from '@/area-collection';
+import { discardPending, removeUploadedWalkCopy, sharePending } from '@/area-collection';
 import { Action, Loading, Notice, PrivateScreen, Screen } from '@/components/ui';
 import { RoadwayMap } from '@/components/roadway-map';
+import { UploadedWalkActions } from '@/components/uploaded-walk-actions';
 import { useLocalWalks } from '@/hooks/use-local-walks';
 import { cachedMapPacket } from '@/map-cache';
 import { formatRoadDistance } from '@/maps/road-segment';
@@ -16,6 +18,7 @@ const rejectionMessage: Record<WalkShareRejection, string> = {
   unavailable: 'This area is unavailable or your access has changed.',
   conflict: 'This walk no longer matches the area on the server.',
   invalid: 'The server could not accept this walk.',
+  deleted: 'This walk was deleted online and cannot be uploaded again. Discard the saved copy.',
 };
 
 export default function SavedWalkRoute() {
@@ -138,7 +141,7 @@ function SavedWalkDetail({ id }: { id: string }) {
       <Stack.Screen options={{ title: walk.name }} />
       <View style={styles.card}>
         <Text selectable style={styles.heading}>
-          {walk.state === 'shared' ? 'Uploaded' : 'Saved on this device'}
+          {walk.state === 'shared' ? 'Upload receipt saved' : 'Saved on this device'}
         </Text>
         {walk.route && (
           <Text selectable style={styles.detail}>
@@ -173,6 +176,10 @@ function SavedWalkDetail({ id }: { id: string }) {
       ) : (
         <Notice>The map for this walk is unavailable on this device.</Notice>
       )}
+      {walk.receipt && !offline && (
+        <SavedUploadActions id={walk.receipt.id} owner={owner} origin={server} />
+      )}
+      {walk.receipt && offline && <Notice>Reconnect to manage this upload.</Notice>}
       {walk.state === 'pending' && (
         <>
           <Notice>
@@ -204,5 +211,33 @@ function SavedWalkDetail({ id }: { id: string }) {
         </>
       )}
     </Screen>
+  );
+}
+
+function SavedUploadActions({ id, owner, origin }: { id: string; owner: string; origin: string }) {
+  const uploaded = useResource(
+    useCallback(
+      async (api: MobileApi, signal: AbortSignal) => {
+        const result = await api.getCoverageWalk.query({ id }, { signal });
+        if (result.deleted && !signal.aborted) await removeUploadedWalkCopy(origin, owner, id);
+        return result;
+      },
+      [id, origin, owner],
+    ),
+  );
+  if (uploaded.data?.walk)
+    return (
+      <UploadedWalkActions
+        walk={uploaded.data.walk}
+        reload={uploaded.reload}
+        loading={uploaded.loading}
+        onDeleted={() => router.dismissTo('/walks')}
+      />
+    );
+  if (uploaded.loading) return <Loading />;
+  return (
+    <Notice error={!!uploaded.error}>
+      {uploaded.error || 'This upload is no longer available on the server.'}
+    </Notice>
   );
 }
