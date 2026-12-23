@@ -365,6 +365,13 @@ test('discard removes only the original owner/server’s pending walk and finali
     });
     assert.equal(await first.discard('alice', id), false, 'uploaded walks cannot be discarded');
     assert.equal((await first.walks('alice'))[0].state, 'shared');
+    await first.removeUploadedCopy('bob', 'receipt');
+    await second.removeUploadedCopy('alice', 'receipt');
+    await first.removeUploadedCopy('alice', 'wrong-receipt');
+    assert.equal((await first.walks('alice'))[0].state, 'shared');
+    await first.removeUploadedCopy('alice', 'receipt');
+    await first.observe(f.status, f.progress);
+    assert.deepEqual(await first.walks('alice'), []);
   } finally {
     f.db.close();
   }

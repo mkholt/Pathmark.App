@@ -84,6 +84,14 @@ contains no account details, tokens, server address, or raw errors, and is not u
   final-tail completion/loss/abstention/retry status is separate. Interruptions require a new explicit Start.
 - Finalized closed walks enter the original-owner outbox. Explicitly share saved walks; only a durably
   stored server receipt changes Sharing pending to Shared coverage updated. Failures preserve the payload.
+- **Uploaded walks** requires a connection. **Hide walk** only changes your history; use **Show hidden
+  walks** and **Unhide walk** to bring it back. **Undo coverage** removes the uploaded contribution from
+  the shared area map, not the receipt or local saved review. Other walks and manual coverage still
+  count. **Re-add coverage** restores the original contribution on its saved map version. Undo and
+  re-add require current walker access or an administrator. **Delete walk** permanently removes the
+  uploaded record only after undo; it cannot be re-added afterward. Android removes its copy when
+  deleting in the app or when opening the saved detail online after a deletion elsewhere. This
+  does not remove separate private GPS recordings.
 - Manual walk records do not collect GPS/update coverage. Sign-out clears private account/cache views but
   does not stop collection or silently delete recordings/outbox; another login cannot submit that work.
 

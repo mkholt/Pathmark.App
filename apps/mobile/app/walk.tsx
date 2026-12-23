@@ -112,9 +112,7 @@ export default function WalkRoute() {
             onPress={() => openSavedWalk(walk.localId)}
           />
         )}
-        {walk?.state === 'shared' && (
-          <Notice>Shared coverage updated · Server receipt saved</Notice>
-        )}
+        {walk?.state === 'shared' && <Notice>Upload receipt saved</Notice>}
         {!walk && <Notice>There’s no saved walk to upload for this account.</Notice>}
         {!active && (
           <Action secondary icon="map" title="Areas" onPress={() => router.replace('/')} />

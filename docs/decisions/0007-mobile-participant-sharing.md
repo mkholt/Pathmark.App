@@ -26,7 +26,22 @@ A finalized, sealed checkpoint becomes an immutable local sharing payload contai
 
 The client says “Sharing pending” until the server receipt is durably stored. A failure saving the receipt can safely retry the same payload. Sharing is an explicit action on the saved-walk screen, not a background raw-GPS upload. Local Stop never depends on sharing.
 
-This is an accepted-claim coverage ledger, not server proof of GPS traversal, postbox visits or delivery completion. PostgreSQL/PostGIS, production migrations/audits, contribution withdrawal/account lifecycle, abuse review and retention policy remain separate production work.
+`setCoverageWalkHidden` saves a per-viewer preference and does not change the map.
+`listCoverageWalks` reports visibility and undo state to the viewer. The receipt owner with current
+walker access or an admin may call `undoCoverageWalk`. Coverage unions exclude undone
+receipts but retain overlaps from any other valid source. The receipt and idempotency key are retained,
+so retrying the original upload cannot restore withdrawn coverage. `restoreCoverageWalk` explicitly
+re-adds the original contribution while that graph version is still assigned and the caller has
+walker access or is an admin. Walk history reports the original map version ID and whether the
+current roadway graph would include the restored contribution, even if its version ID differs.
+`deleteUndoneCoverageWalk` deletes the receipt and visibility state
+only while coverage is undone. It retains only account-scoped digests of the submission key and
+receipt ID, to block stale retries and let the owner’s app recognize deletion. These SQLite tables
+are additive; existing receipt and graph IDs are unchanged. Android clears its local walk copy on
+successful deletion or when its saved detail next checks an explicitly deleted receipt online.
+Separate private GPS recordings are unaffected.
+
+This is an accepted-claim coverage ledger, not server proof of GPS traversal, postbox visits or delivery completion. PostgreSQL/PostGIS, production migrations/audits, broader account-level withdrawal/lifecycle, abuse review and retention policy remain separate production work.
 
 ## Offline and account boundaries
 

@@ -275,7 +275,7 @@ test('creator-only import/review/publish preserves prior graph versions and isol
       stoppedAtMs: 2000,
       confirmedChunkIds: bundle.matcher.requiredChunkIds.slice(0, 1),
     };
-    await f.b.submitCoverage(payload);
+    const receipt = await f.b.submitCoverage(payload);
     const nextDraft = await f.a.importMapArea({ id: map.id, boundary: boundary(-73.985, 40.75) });
     const second = await f.a.publishMapArea({
       id: map.id,
@@ -290,6 +290,24 @@ test('creator-only import/review/publish preserves prior graph versions and isol
     );
     // Same geometry may have the same fingerprint; graph IDs still retain immutable version identity.
     await f.b.submitCoverage({ ...payload, localWalkId: 'synthetic-walk-2' });
+    const uploaded = async () => (await f.b.getCoverageWalk({ id: receipt.id })).walk;
+    assert.equal((await uploaded())?.mapVersionId, first.id);
+    await f.b.undoCoverageWalk({ id: receipt.id });
+    const changedDraft = await f.a.importMapArea({
+      id: map.id,
+      boundary: boundary(-73.9854, 40.75),
+    });
+    const changed = await f.a.publishMapArea({
+      id: map.id,
+      draftId: changedDraft.id,
+      requiredWayIds: ['100'],
+      reviewed: true,
+    });
+    assert.notEqual(changed.graphFingerprint, first.graphFingerprint);
+    assert.equal((await uploaded())?.appliesToCurrentMap, false);
+    assert.equal((await uploaded())?.canRestore, true);
+    await f.b.restoreCoverageWalk({ id: receipt.id });
+    assert.deepEqual((await f.b.getArea({ id: map.id })).sharedChunkIds, []);
     const unassigned = await f.a.createMap({ name: 'Another area' });
     await assert.rejects(f.b.getMapBundle({ id: unassigned.id, graphId: first.id }));
   } finally {

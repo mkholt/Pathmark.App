@@ -75,6 +75,11 @@ export function discardPending(origin: string, owner: string, localId: string) {
     (await participantStore(origin)).discard(owner, localId),
   );
 }
+export function removeUploadedWalkCopy(origin: string, owner: string, receiptId: string) {
+  return updateOutbox(origin, owner, async () =>
+    (await participantStore(origin)).removeUploadedCopy(owner, receiptId),
+  );
+}
 export function sharePending(origin: string, owner: string, api: MobileApi, localId: string) {
   return updateOutbox(origin, owner, async () =>
     shareForOwner(
