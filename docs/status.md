@@ -136,6 +136,20 @@ A native spike explored collection and Stop behavior; the maintained app uses Ex
 
 ## Verification
 
+- The **Expo dependency monitor** checks the default branch daily (scheduled for 08:23 UTC) and
+  can also be run manually from Actions. It runs the same online dependency check as the APK build
+  without building or signing an APK. A failure shows either the versions Expo wants or an error
+  reaching its metadata; the job does not update dependencies. For failure alerts on scheduled runs,
+  enable failed-run notifications in GitHub Actions on the account that creates the workflow or
+  last changed its cron schedule.
+
+- December 23, 2026: The GitHub APK build stopped before Gradle because `expo install --check`
+  expected six newer SDK 58 patch versions. The mobile app pins those versions and the lockfile
+  is updated. A frozen install, `pnpm check`, the offline Expo dependency check, Android prebuild,
+  and Android bundle export passed. Online Expo validation and two Expo Doctor checks could not
+  complete because their metadata endpoints returned unusable responses. The Windows Gradle wrapper
+  could not run in this Linux workspace; native lint and signed assembly remain unverified.
+
 - December 19, 2026: The roadway tap change passed `pnpm check`, the offline Expo dependency
   check, and Android bundle export. Android lint was blocked by the local toolchain. The reported
   crash has not been reproduced here and still needs a signed APK retest.

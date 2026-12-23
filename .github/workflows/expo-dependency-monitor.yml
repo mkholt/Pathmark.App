@@ -1,0 +1,37 @@
+name: Expo dependency monitor
+on:
+  schedule:
+    - cron: '23 8 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  expo-dependencies:
+    name: Check Expo SDK dependency recommendations
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      EXPO_NO_DOTENV: '1'
+      NO_COLOR: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+      - name: Install locked dependencies
+        run: |
+          npm install --global pnpm@11.28.6 --ignore-scripts
+          pnpm install --frozen-lockfile
+      - name: Check against Expo's online recommendations
+        shell: bash
+        run: |
+          log=$(mktemp)
+          trap 'rm -f "$log"' EXIT
+          pnpm --filter @pathmark/mobile exec expo install --check 2>&1 | tee "$log"
+          # The CLI may exit successfully after falling back to the installed SDK's bundled list.
+          if grep -Fq 'Unable to reach well-known versions endpoint.' "$log"; then
+            echo '::error::Expo online recommendations were unavailable. The bundled list cannot detect upstream changes.'
+            exit 1
+          fi
