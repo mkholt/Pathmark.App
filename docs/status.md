@@ -17,6 +17,11 @@ This register separates implemented software from deployment and field acceptanc
 
 ## Current implementation
 
+- Reviewed map details list contributing walks for the displayed coverage. Walkers see their own
+  uploaded walks; admins can see all contributing walks for the map. Selecting a walk highlights
+  its confirmed roadway sections without changing shared coverage. Manual coverage still counts
+  toward the map total but is not a walk.
+
 - Reviewed web maps support route planning: creators and admins can preview a length-balanced split
   or manually assign and name routes; walkers can view the saved plan. Every required roadway
   section belongs to exactly one route in a saved plan. Plans are stored separately from coverage,

@@ -171,6 +171,20 @@ export const appRouter = t.router({
       fetchedAt: new Date().toISOString(),
     };
   }),
+  getMapCoverage: authenticated.input(z.object({ id }).strict()).query(({ ctx, input }) => {
+    if (!ctx.store.canEdit(ctx.user, input.id) && !ctx.store.canWalk(ctx.user, input.id))
+      return denied();
+    const graphId = ctx.store.mapGraph(input.id);
+    const packet = graphId ? ctx.store.graph(graphId) : null;
+    if (!packet) return null;
+    return {
+      bounds: packet.overlay.bounds,
+      pieces: packet.overlay.pieces,
+      requiredChunkCount: packet.overlay.requiredChunkCount,
+      sharedChunkIds: ctx.store.coverage(input.id, packet.descriptor),
+      walks: ctx.store.mapCoverageWalks(ctx.user, input.id, packet),
+    };
+  }),
   getMapRoutes: authenticated.input(z.object({ id }).strict()).query(({ ctx, input }) => {
     const canEdit = ctx.store.canEdit(ctx.user, input.id);
     if (!canEdit && !ctx.store.canWalk(ctx.user, input.id)) return denied();
