@@ -122,9 +122,14 @@ async function setup(page: Page, canEdit = true) {
       });
     if (procedure === 'listMaps')
       return reply([{ ...map, isCreator: canEdit, isWalker: !canEdit }]);
-    if (procedure === 'getArea')
-      return reply({ ...map, graph: samplePacket.descriptor, sharedChunkIds: [] });
-    if (procedure === 'getMapBundle') return reply(samplePacket);
+    if (procedure === 'getMapCoverage')
+      return reply({
+        bounds: samplePacket.overlay.bounds,
+        pieces: samplePacket.overlay.pieces,
+        requiredChunkCount: samplePacket.overlay.requiredChunkCount,
+        sharedChunkIds: [],
+        walks: [],
+      } satisfies RouterOutputs['getMapCoverage']);
     if (procedure === 'getMapRoutes')
       return reply({
         graphId: map.graphId,
