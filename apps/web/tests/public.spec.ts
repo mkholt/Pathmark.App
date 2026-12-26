@@ -6,9 +6,9 @@ test('public pages remain readable without JavaScript and without a session', as
   const page = await context.newPage();
   try {
     for (const [route, heading] of [
-      ['/', 'A little less overlap.'],
+      ['/', 'Plan walks and see what’s left'],
       ['/privacy/', 'Pathmark privacy policy'],
-      ['/terms/', 'Pathmark is a coordination tool.'],
+      ['/terms/', 'Use & limitations'],
     ]) {
       const response = await page.goto('http://127.0.0.1:7241' + route);
       expect(response?.status()).toBe(200);
@@ -19,6 +19,17 @@ test('public pages remain readable without JavaScript and without a session', as
       );
       await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /^https:\/\//);
     }
+    await expect(
+      page.getByRole('heading', { name: 'Road coverage isn’t proof of delivery' }),
+    ).toBeVisible();
+    await page.getByRole('main').getByRole('link', { name: 'privacy policy' }).click();
+    const contents = page.getByRole('navigation', { name: 'On this page' });
+    await contents.getByRole('link', { name: 'Location and walks' }).click();
+    await expect(page).toHaveURL(/\/privacy\/#location$/);
+    await expect(page.locator('#location')).toContainText('Confirming ends any active walk.');
+    await contents.getByRole('link', { name: 'Your choices and contact' }).click();
+    await expect(page).toHaveURL(/\/privacy\/#choices$/);
+    await expect(page.locator('#choices')).toContainText('Synthetic & operator');
   } finally {
     await context.close();
   }
@@ -54,7 +65,7 @@ test('public and workspace navigation share one origin and keep typography isola
   await page.getByRole('link', { name: 'Privacy', exact: true }).click();
   await expect(page).toHaveURL(/\/privacy\/?$/);
   await expect(page.getByRole('heading', { name: 'Pathmark privacy policy' })).toBeVisible();
-  await expect(page.getByText('Synthetic & operator', { exact: true })).toHaveCount(2);
+  await expect(page.getByText('Synthetic & operator', { exact: true })).toHaveCount(1);
 });
 for (const width of [320, 736, 1280])
   test('public layout fits ' + width + 'px', async ({ page }) => {
@@ -74,7 +85,7 @@ test('Android setup works without JavaScript and uses the website origin without
     const page = await context.newPage();
     await page.setViewportSize({ width: 320, height: 800 });
     await page.goto('http://127.0.0.1:7241/?ignored=preview');
-    await page.getByRole('link', { name: 'Android setup' }).click();
+    await page.getByRole('link', { name: 'Set up the Android app' }).click();
     await expect(page).toHaveURL(/\/#android-setup$/);
     const setup = page.getByRole('region', { name: 'Set up Pathmark on Android' });
     await expect(setup).toContainText('https://site.example.invalid');
@@ -91,7 +102,7 @@ test('Android setup works without JavaScript and uses the website origin without
       'https://site.example.invalid/',
     );
     await page.getByRole('link', { name: 'Privacy', exact: true }).click();
-    await expect(page.getByText('Synthetic & operator', { exact: true })).toHaveCount(2);
+    await expect(page.getByText('Synthetic & operator', { exact: true })).toHaveCount(1);
     await expect(
       page.getByRole('link', { name: 'contact+test@example.invalid' }).first(),
     ).toHaveAttribute('href', 'mailto:contact%2Btest@example.invalid');

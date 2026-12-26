@@ -28,7 +28,7 @@ export default function AreaRoute() {
 }
 function AreaDetail() {
   const { id, debug } = useLocalSearchParams<{ id: string; debug?: string }>();
-  const { session, origin } = useSession();
+  const { session, origin, loading: accountBusy } = useSession();
   const result = useArea(id);
   const window = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -123,6 +123,7 @@ function AreaDetail() {
     if (
       !session ||
       !origin ||
+      accountBusy ||
       !area ||
       result.loading ||
       starting ||
@@ -239,9 +240,7 @@ function AreaDetail() {
                 {gpsDebug && canStart && !active && (
                   <View style={styles.card}>
                     <Text selectable style={styles.detail}>
-                      For your own consenting adult test walk only. This saves raw GPS on this
-                      device. Do not enable it for a child or anyone else. Nothing is uploaded
-                      automatically.
+                      Record only your own test walk. Raw GPS stays on this device.
                     </Text>
                     <Pressable
                       accessibilityRole="checkbox"
@@ -334,6 +333,7 @@ function AreaDetail() {
             }
             disabled={
               starting ||
+              accountBusy ||
               savingAlertSetting ||
               !!active ||
               !status ||

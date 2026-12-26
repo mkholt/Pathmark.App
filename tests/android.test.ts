@@ -136,7 +136,7 @@ test('live HMM uses runtime-portable policy hashing and schedules tail only afte
   const stop = read('apps/mobile/src/tracking.ts');
   assert.match(
     stop,
-    /const status = await controller.stopTracking\(\);\s*queueFinalization\(status\);\s*return status;/,
+    /const status = await controller\.stopTracking\(options\);\s*queueFinalization\(status\);\s*return status;/,
   );
   assert.match(stop, /void matchingRuntime\(\)[\s\S]*?matcher\.scheduleFinalization\(status\)/);
   const service = read('apps/mobile/src/matching/live-hmm.ts');
@@ -172,11 +172,36 @@ test('participant navigation retains always-visible local Stop and isolates test
   assert.match(safety, /tracking\.stopTracking\(\)/);
   assert.match(safety, /needsStopRecovery[\s\S]*title=\{busy \? 'Stopping…' : 'Stop'\}/);
   assert.doesNotMatch(safety, /submitCoverage|fetch\(|\.mutate\(/);
-  assert.match(read('apps/mobile/src/area-collection.ts'), /tracking\.startTracking\(\s*packet,/);
+  assert.match(
+    read('apps/mobile/src/area-collection.ts'),
+    /tracking\.startTracking\(async \(\) => \{\s*const packet = .*cachedMapPacket/,
+  );
   assert.doesNotMatch(read('apps/mobile/app/walk.tsx'), /recordGps|GpsRecordings/);
   assert.match(read('apps/mobile/app/private-recordings.tsx'), /<GpsRecordings/);
   assert.doesNotMatch(read('apps/mobile/app/private-recordings.tsx'), /startTracking/);
   assert.match(read('apps/mobile/src/map-cache.ts'), /return id \? cachedMapPacket\(id\) : null/);
+});
+
+test('Android account confirms sign-out and stops collection before clearing the account', () => {
+  const account = read('apps/mobile/app/account.tsx');
+  assert.match(
+    account,
+    /Alert\.alert\([\s\S]*?Signing out stops any walk in progress[\s\S]*?text: 'Cancel'[\s\S]*?onPress: \(\) => void auth\.signOut\(\)/,
+  );
+  const session = read('apps/mobile/src/api/session.tsx');
+  const signOut = session.slice(
+    session.indexOf('const signOut ='),
+    session.indexOf('async function saveConnection'),
+  );
+  assert.match(
+    signOut,
+    /await tracking\.withWalkStopped\(async \(\) => \{[\s\S]*?setActive\(null\)[\s\S]*?clearAccount\(\)/,
+  );
+  const tracking = read('apps/mobile/src/tracking.ts');
+  assert.match(
+    tracking,
+    /startGate\.whileBlocked\(async \(\) => \{\s*await stopTracking\(\{ onlyIfActive: true \}\);\s*return action\(\);/,
+  );
 });
 
 // Launcher resources must be derived from the shared roadmark, not a stock Expo asset.

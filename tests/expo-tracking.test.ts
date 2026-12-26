@@ -60,6 +60,35 @@ test('Expo Stop writes the durable barrier before provider stop and does not wai
   assert.equal(f.store.state.reason, 'app-stop');
   assert.ok(f.calls.includes('stop'));
 });
+test('Sign-out Stop unregisters an active walk and preserves an idle or interrupted walk', async () => {
+  const f = fixture();
+  assert.equal((await f.controller.stopTracking({ onlyIfActive: true })).phase, 'inactive');
+  assert.deepEqual(f.calls, []);
+  const walk = await f.controller.startTracking();
+  const result = await f.controller.stopTracking({ onlyIfActive: true });
+  assert.equal(result.sessionId, walk.sessionId);
+  assert.equal(result.phase, 'stopped');
+  assert.equal(result.reason, 'app-stop');
+  assert.equal(result.providerActive, false);
+
+  const next = await f.controller.startTracking();
+  const interrupted = await f.controller.taskFailed(next.sessionId);
+  assert.equal(interrupted.phase, 'interrupted');
+  const calls = [...f.calls];
+  assert.deepEqual(await f.controller.stopTracking({ onlyIfActive: true }), interrupted);
+  assert.deepEqual(f.calls, calls);
+});
+test('Sign-out Stop removes orphaned registrations without finalizing an interrupted walk', async () => {
+  const f = fixture();
+  f.values.running = true;
+  f.values.failStop = true;
+  await assert.rejects(f.controller.stopTracking({ onlyIfActive: true }), /not confirmed/);
+  assert.equal(f.values.running, true);
+  f.values.failStop = false;
+  const result = await f.controller.stopTracking({ onlyIfActive: true });
+  assert.equal(result.phase, 'interrupted');
+  assert.equal(result.providerActive, false);
+});
 test('Delayed location callbacks cannot advance counters after Stop', async () => {
   const f = fixture();
   await f.controller.startTracking();

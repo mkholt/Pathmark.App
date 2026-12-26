@@ -140,7 +140,7 @@ Use short English. Put the action or consequence first. Prefer “Create map”,
 - Remove repeated explanations of roles and privacy from routine screens. Put help at the relevant action or in a linked notice.
 - Keep warnings before deletion, private export or consent. Brevity must not remove a condition or consequence.
 - Error: what failed, what remains safe and the next action. No raw provider errors, tokens, identities or coordinates in diagnostics.
-- Use “Test recording for this walk” for the unchecked checkbox in the signed-in administrator’s Debugging flow, not the ordinary area screen. Show the adult-only and device-local warning before it. Use “Private recordings” for export and deletion after Stop. Never upload recordings automatically.
+- Use “Test recording for this walk” for the unchecked checkbox in the signed-in administrator’s Debugging flow, not the ordinary area screen. Before the checkbox, say to record only your own test walk and that raw GPS stays on the device. Use “Private recordings” for export and deletion after Stop. Never upload recordings automatically.
 - No language selector in the current application. Later translations use device/app preferred locales and preserve obligations and warnings.
 
 ## Accessibility and review

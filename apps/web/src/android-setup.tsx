@@ -7,12 +7,12 @@ export function AndroidSetup({ origin }: { origin: string }) {
       <div>
         <h2 id="android-setup-title">Set up Pathmark on Android</h2>
         <p>
-          Install the APK you received from your Pathmark organizer. Scan this code with your
-          phone’s camera to open this page, then tap Open in Pathmark. Check the address in the app
-          before signing in.
+          Install the APK from your organizer. On your phone, tap <strong>Open in Pathmark</strong>.
+          If you’re on a computer, scan the QR code with your phone to open this page first.
         </p>
         <p>
-          You can also enter this server address in the app: <strong>{origin}</strong>
+          Check the server address in the app before signing in. You can also enter it yourself:{' '}
+          <strong>{origin}</strong>
         </p>
         <a className="button" href={`pathmark:///connect?origin=${encodeURIComponent(origin)}`}>
           Open in Pathmark

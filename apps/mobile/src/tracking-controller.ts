@@ -68,9 +68,22 @@ export class TrackingController {
       return this.getStatus();
     });
   }
-  stopTracking(): Promise<TrackingStatus> {
+  stopTracking({ onlyIfActive = false } = {}): Promise<TrackingStatus> {
     return this.serial(async () => {
       const state = await this.lifecycle.read().catch(() => null);
+      if (onlyIfActive && state && !isLive(state.phase)) {
+        const running = await this.port.isRunning().catch(() => null);
+        if (running === false) return { ...state, providerActive: false };
+        // Recover an orphaned or unknown registration without treating an interrupted walk as complete.
+        const stopped = await this.finishStop(
+          state.sessionId,
+          'orphan-location-task',
+          'interrupted',
+        );
+        if (stopped.providerActive || isLive(stopped.phase))
+          throw new Error('A different walk is active. Retry Stop.');
+        return stopped;
+      }
       const stopped = await this.finishStop(state?.sessionId ?? null, 'app-stop', 'stopped');
       if (stopped.providerActive || stopped.phase !== 'stopped')
         throw new Error('A different walk is active. Retry Stop.');

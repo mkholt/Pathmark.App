@@ -59,10 +59,22 @@ export class PublicMapStore {
 export class ExplicitStartGate {
   private queue: Promise<unknown> = Promise.resolve();
   private epoch = 0;
+  private blocked = false;
   cancelPending() {
     this.epoch++;
   }
+  async whileBlocked<T>(action: () => Promise<T>): Promise<T> {
+    if (this.blocked) throw new Error('Walk starts are already paused.');
+    this.blocked = true;
+    this.cancelPending();
+    try {
+      return await action();
+    } finally {
+      this.blocked = false;
+    }
+  }
   run<T>(action: (check: () => void) => Promise<T>): Promise<T> {
+    if (this.blocked) return Promise.reject(new Error('Walk starts are paused.'));
     const epoch = this.epoch,
       check = () => {
         if (epoch !== this.epoch)

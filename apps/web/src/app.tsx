@@ -8,15 +8,10 @@ function Contact({ site }: { site: Site }) {
           Operator: <strong>{site.operator}</strong>.
         </p>
       )}
-      {site.email ? (
+      {site.email && (
         <p>
-          Questions, access requests or deletion requests:{' '}
-          <a href={'mailto:' + encodeURIComponent(site.email).replace('%40', '@')}>{site.email}</a>.
-        </p>
-      ) : (
-        <p className="draft" role="note">
-          Draft notice: the operator’s name and monitored privacy contact must be configured before
-          this website is published or submitted for review.
+          Email:{' '}
+          <a href={'mailto:' + encodeURIComponent(site.email).replace('%40', '@')}>{site.email}</a>
         </p>
       )}
     </>
@@ -27,35 +22,27 @@ function Home({ site }: { site: Site }) {
     <>
       <section className="hero">
         <div>
-          <span className="eyebrow">Private by design. Shared by volunteers.</span>
-          <h1>
-            A little less overlap.
-            <br />A lot more ground covered.
-          </h1>
+          <h1>Plan walks and see what’s left</h1>
           <p className="lead">
-            Pathmark helps trusted volunteer groups see which public roads have been walked, so
-            everyone can work together without keeping records about individual homes.
+            Pathmark gives volunteer groups a shared map to plan routes and see which roads the
+            group has covered.
           </p>
           <div className="actions">
-            <a className="button" href="/privacy/">
-              How we handle your data <span aria-hidden="true">↗</span>
-            </a>
+            {site.origin && (
+              <a className="button" href="/#android-setup">
+                Set up the Android app
+              </a>
+            )}
             <a className="text-link" href="#about">
-              Meet Pathmark ↓
+              How it works
             </a>
           </div>
           <p className="status">
-            <span /> In development · Private Android testing
+            <span /> Android closed beta
           </p>
         </div>
-        <div
-          className="map-card"
-          aria-label="Illustration of shared road coverage, not actual tracking data"
-        >
-          <div className="map-top">
-            <span>One area. One shared view.</span>
-            <span className="illustration-label">Illustration</span>
-          </div>
+        <div className="map-card" aria-label="Example map of shared road coverage">
+          <div className="map-top">Example map</div>
           <svg viewBox="0 0 400 320" aria-hidden="true">
             <defs>
               <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
@@ -100,60 +87,30 @@ function Home({ site }: { site: Site }) {
         </div>
       </section>
       <section id="about">
-        <span className="eyebrow">What Pathmark is for</span>
-        <h2>
-          Coordinate the roads.
-          <br />
-          Not the people behind the doors.
-        </h2>
+        <h2>How it works</h2>
         <div className="cards">
           <article>
             <span className="number">01</span>
-            <h3>A clearly defined area</h3>
-            <p>
-              A coordinator chooses which public roads to cover and reviews the area before sharing
-              it with walkers.
-            </p>
+            <h3>Plan the area</h3>
+            <p>A coordinator chooses which roads to cover and can split the area into routes.</p>
           </article>
           <article>
             <span className="number">02</span>
-            <h3>Tracking you control</h3>
+            <h3>Walk a route</h3>
             <p>
-              The Android app collects location only during an explicitly started walk, including
-              while the screen is closed. Volunteers stop tracking inside the app.
+              Choose a route or walk the whole area. Start and stop your walk in the Android app.
             </p>
           </article>
           <article>
             <span className="number">03</span>
-            <h3>A private shared picture</h3>
-            <p>
-              Pathmark shows aggregate road coverage to invited area members—not live volunteer
-              locations, leaderboards or other people’s walk histories.
-            </p>
+            <h3>Share your coverage</h3>
+            <p>Share your walk so the group can see which roads are covered and what’s left.</p>
           </article>
         </div>
       </section>
-      <section className="privacy-strip">
-        <div>
-          <span className="eyebrow">An important distinction</span>
-          <h2>Road coverage is not proof of delivery.</h2>
-          <p>
-            Pathmark does not record homes, households, recipients, ticket numbers, payments or
-            delivery outcomes. It is a coordination tool, not a sales or customer database.
-          </p>
-        </div>
-        <a className="text-link" href="/privacy/">
-          Read the privacy policy ↗
-        </a>
-      </section>
       <AndroidSetup origin={site.origin} />
       <section className="contact-section">
-        <h2>Private workspace, not a public service.</h2>
-        <p>
-          Pathmark supports Android walks, invited map access and shared roadway coverage. Device
-          reliability, field accuracy and production operations still need validation. Map access is
-          managed separately from sign-in. APK downloads are not published on this website.
-        </p>
+        <h2>Contact</h2>
         <Contact site={site} />
       </section>
     </>
@@ -162,158 +119,116 @@ function Home({ site }: { site: Site }) {
 function Privacy({ site }: { site: Site }) {
   return (
     <article className="document">
-      <span className="eyebrow">Transparency first</span>
       <h1>Pathmark privacy policy</h1>
-      <p className="lead">What we process, and what we deliberately leave out.</p>
-      <p className="updated">
-        Last updated: {updated}. Covers the public pages, private web workspace and Android
-        participant app. Hosting, retention and production acceptance must be confirmed by the
-        operator before launch.
+      <p className="lead">
+        On Android, Pathmark collects location only during a walk you start. When you share an
+        ordinary walk, Pathmark sends the road sections it confirmed, not your raw GPS points.
       </p>
-      <section id="operator">
-        <h2>1. Operator and purpose</h2>
-        <p>
-          Pathmark coordinates visited public roadway alignments for private volunteer work.
-          Coverage is not proof of delivery. It does not record households, recipients, payments or
-          delivery outcomes.
-        </p>
-        <Contact site={site} />
-      </section>
-      <section>
-        <h2>2. Visiting this website</h2>
-        <p>
-          The public homepage, privacy and terms pages do not request location or load analytics,
-          advertising, third-party fonts or Google sign-in. The private workspace loads Google
-          Identity Services when sign-in is configured.
-        </p>
-        <p>
-          Hosting receives connection information such as IP address, requested URL and browser
-          headers. The operator must confirm access-log, security-log and backup settings and their
-          retention. Do not include credentials, private invitation codes or location traces in
-          logs.
-        </p>
-      </section>
-      <section id="google">
-        <h2>3. Google sign-in and Google user data</h2>
-        <p>
-          Web sign-in uses Google's provided button; Android uses the maintained Google Sign-In
-          library. The server verifies the Google ID token. Pathmark requests basic identity, not
-          Gmail, Drive, contacts, calendars, refresh tokens or offline Google API access.
-        </p>
-        <p>
-          Pathmark stores your Google subject, name, email and admin status to authenticate you and
-          enforce map-scoped access. For the closed beta, admins add approved Google account emails
-          before participants sign in. Creator and Walker are permissions for a particular map, not
-          global account roles. Google tokens are not stored in the Pathmark database or browser
-          storage.
-        </p>
-        <p>
-          The web workspace uses host-only Secure/HttpOnly cookies for sign-in challenges and
-          sessions. Sessions expire after eight hours and are revoked at sign-out. Token hashes,
-          challenge hashes and expiry metadata are stored server-side; CSRF values stay in browser
-          memory. These are functional authentication cookies, not advertising cookies.
-        </p>
-        <p>
-          Android can show a report from your most recent sign-in attempt. It excludes account
-          details, tokens, the server address and raw provider messages. Copy the report to your
-          device clipboard if you want to share it for support. Nothing is sent automatically.
-        </p>
-        <p>
-          Pathmark does not sell Google user data or use it for advertising or unrelated purposes.
-          Google independently processes sign-in and device-service data under its own policies.
-        </p>
-      </section>
+      <p className="updated">
+        Last updated: {updated}. This policy covers the public website, private workspace and
+        Android app.
+      </p>
+      <nav className="contents" aria-label="On this page">
+        <a href="#location">Location and walks</a>
+        <a href="#sharing">Who can see your data</a>
+        <a href="#google">Google sign-in</a>
+        <a href="#retention">How long data is kept</a>
+        <a href="#choices">Your choices and contact</a>
+      </nav>
       <section id="location">
-        <h2>4. Location, background collection and road coverage</h2>
+        <h2>Location and walks</h2>
         <p>
-          Collection starts only after an explicit Start with the required location permissions. An
-          active walk can continue with the screen closed or phone locked. Stop is an in-app action
-          and does not require network access. An interrupted walk requires explicit Start;
-          operating-system restoration and device reliability remain under testing.
+          On Android, you need to allow location access and start a walk. Collection can continue
+          while the screen is off or the phone is locked. Tap <strong>Stop</strong> in the app to
+          end collection, even offline. The Android app asks you to confirm sign-out. Confirming
+          ends any active walk. If tracking is interrupted, start a new walk.
         </p>
         <p>
-          Ordinary matching processes GPS fixes transiently on-device. Local state includes
-          confirmed roadway IDs/intervals, walk metadata, counts and timestamps. Sharing sends
-          confirmed required-roadway IDs and synchronization metadata to the private backend, not
-          raw GPS fixes. A server receipt, not a pending local save, confirms sharing.
+          For ordinary walks, the app matches GPS points to roads on your device without saving the
+          raw points. It saves confirmed road sections, counts and walk details such as times. When
+          you share, the server receives the confirmed sections, walk times and details needed to
+          sync them. A walk saved on your phone is not shared until the server confirms it.
         </p>
         <p>
-          On the web, your browser matches a GPX track without sending the file or its coordinates.
-          If you choose to share the result, Pathmark receives the confirmed roadway IDs, walk times
-          and synchronization metadata.
+          If you import a GPX track in the web workspace, your browser matches it to roads without
+          uploading the file or its coordinates. If you share the result, Pathmark receives the
+          confirmed road sections, walk times and sync details.
         </p>
         <p>
-          Shared coverage is scoped to authorized area members. A map creator cannot read another
-          person's private walk records; admins are the explicit exception. Manual web walk records
-          are metadata records and do not add coverage. Separately, walkers and admins can add
-          manual coverage by selecting roadway sections in the browser. Each entry stores the
-          selected section IDs, map version, author and time of entry, not GPS fixes. The author or
-          an admin can remove the entry.
-        </p>
-        <p>
-          Ordinary walks do not store raw GPS. On Android, a signed-in administrator can use the
-          Debugging menu to record their own consenting adult test walk only after opting in for
-          that walk. Recordings stay on-device; after Stop, you can export or delete them in Private
-          recordings. Exports contain sensitive location data. Keep them private and do not send
-          them as routine diagnostics.
+          In Android’s Debugging menu, signed-in admins can opt in to record raw GPS for their own
+          test walks. They must opt in each time. Recordings stay on the device. Exports contain
+          sensitive location data, so keep them private. After tapping Stop, admins can export or
+          delete the recording under <strong>Private recordings</strong>.
         </p>
       </section>
       <section id="sharing">
-        <h2>5. Sharing, service providers and security</h2>
+        <h2>Who can see your data</h2>
         <p>
-          The backend stores account, map/access, hashed invitation/session/challenge and walk,
-          confirmed-ID receipt and manual coverage data in a single-instance SQLite database. It has
-          no raw-GPS upload endpoint. HTTPS, server-verified identity, exact-origin/CSRF checks and
-          map permissions protect access; these controls do not constitute a completed security
-          audit.
+          Only people with access to a map can see its shared road coverage. Creating a map does not
+          let you see other people’s private walk records. Pathmark admins can access those records.
+          The map shows covered road sections, not live locations.
         </p>
         <p>
-          OpenFreeMap provides the online basemap, fonts and sprites. Requests reveal connection
-          information and the viewed tile area to that provider, but do not include Pathmark Google
-          identity or private walk contributions. Google and Android device services also
-          communicate with their providers. Map network failure must not prevent local collection or
-          Stop.
+          A walk record entered manually on the web does not add coverage. Walkers and admins can
+          add coverage separately by selecting road sections. Pathmark saves the sections, map
+          version, who added them and when, not GPS points. The person who added the entry or an
+          admin can remove it.
+        </p>
+        <h3>Website and map providers</h3>
+        <p>
+          The public pages don’t request location, load Google sign-in or use analytics or ads. Our
+          hosting provider receives connection details such as your IP address, requested page and
+          browser headers.
         </p>
         <p>
-          Creators can import public roadway data from a regional OpenStreetMap snapshot that the
-          server downloads from Geofabrik. Pathmark does not send map boundaries, GPS traces or
-          account credentials to Geofabrik. Actual hosting providers, regions and backup
-          arrangements must be confirmed before production collection.
+          OpenFreeMap provides the online basemap. Its requests expose connection details and the
+          map area you’re viewing, but not your Pathmark account details or private walk
+          contributions. Android can still collect location and stop a walk if the basemap is
+          unavailable. Pathmark also downloads public OpenStreetMap road data from Geofabrik without
+          sending your map boundaries, GPS traces or account credentials.
+        </p>
+      </section>
+      <section id="google">
+        <h2>Google sign-in</h2>
+        <p>
+          Pathmark uses Google to verify your identity. We store your Google account ID, name, email
+          address and whether you’re a Pathmark admin. In closed beta, an admin must approve your
+          email before you can sign in. Signing in does not grant access to a map.
+        </p>
+        <p>
+          Pathmark uses Google user data only to sign you in and manage your access. We don’t save
+          Google sign-in tokens in our database or browser storage. Google handles sign-in and
+          device service data under its own policies.
+        </p>
+        <p>
+          The web workspace uses cookies for sign-in. Your session ends when you sign out or after
+          eight hours. On Android, you can copy a report of your latest sign-in attempt for support.
+          It leaves out account details, tokens and the server address, and stays on your device
+          unless you share it.
         </p>
       </section>
       <section id="retention">
-        <h2>6. How long data is kept</h2>
+        <h2>How long data is kept</h2>
         <p>
-          Session and login challenges have expiry limits. Pathmark does not yet implement a
-          complete account, contribution or backup retention/deletion lifecycle. Local saved walks
-          and private recordings remain until explicitly managed. The operator must set and verify
-          retention, deletion and backup procedures before production use.
+          Sign-in requests and sessions expire. Saved walks and private test recordings stay on your
+          device until you remove them. For this closed beta, retention and deletion rules for
+          server records, hosting logs and backups are not final.
         </p>
       </section>
       <section id="choices">
-        <h2>7. Your choices, access and deletion</h2>
+        <h2>Your choices and contact</h2>
         <p>
-          You can Stop collection, manage device permissions, sign out, and explicitly export/delete
-          sealed private test recordings. Sign-out clears private account screens but does not stop
-          a walk or silently discard pending local work. Pending contributions remain bound to their
-          original account.
+          You can change location permissions in Android settings. Signing out does not delete
+          pending contributions, which stay linked to the account that saved them.
         </p>
         <p>
-          Contact the operator for account access, correction, withdrawal or deletion requests,
-          including effects on stored contributions and backups. A complete self-service
-          account/contribution deletion workflow is not implemented. Do not send tokens, signing
-          keys or raw location traces with routine requests.
+          Contact the operator to request access, a correction, withdrawal or deletion, or to ask
+          what a request means for contributions and backups. You can’t delete your account yourself
+          in Pathmark. Don’t include raw location data or credentials in your request.
         </p>
-        <Contact site={site} />
-      </section>
-      <section>
-        <h2>8. Changes and service limits</h2>
-        <p>
-          Production operations and data-lifecycle safeguards are not yet complete. Device,
-          supervised-account, field and production-signing acceptance remain open. The operator must
-          review this notice against the actual deployment before publication and update it before
-          changing processing.
-        </p>
+        <div id="operator">
+          <Contact site={site} />
+        </div>
       </section>
     </article>
   );
@@ -321,45 +236,40 @@ function Privacy({ site }: { site: Site }) {
 function Terms({ site }: { site: Site }) {
   return (
     <article className="document">
-      <span className="eyebrow">Use and limitations</span>
-      <h1>Pathmark is a coordination tool.</h1>
-      <p className="updated">Updated {updated}.</p>
+      <h1>Use &amp; limitations</h1>
+      <p className="updated">Last updated: {updated}.</p>
       <section>
-        <h2>Private volunteer work</h2>
+        <h2>Walk safely</h2>
         <p>
-          Pathmark is intended for invited volunteers coordinating public-road walks. Respect public
-          access, private property, traffic rules and the organiser’s instructions. Do not use the
-          app while driving or when interacting with a phone would be unsafe.
+          Pathmark is for invited volunteers walking public roads. Follow access and traffic rules
+          and your organizer’s instructions. Respect private property. Don’t use the app while
+          driving or when looking at your phone would be unsafe.
         </p>
       </section>
       <section>
-        <h2>Reliability and limitations</h2>
+        <h2>Road coverage isn’t proof of delivery</h2>
         <p>
-          The Android app supports Google sign-in and explicitly started background collection. It
-          is not a production service, navigation aid, delivery record, emergency tool or guarantee
-          of tracking continuity. GPS and imported road data can be inaccurate.
+          Coverage shows which road sections were walked, not which homes were visited or what was
+          delivered. Don’t enter recipient details, ticket numbers, payments or other lottery
+          records.
         </p>
       </section>
       <section>
-        <h2>No proof of delivery or lottery records</h2>
+        <h2>Closed beta</h2>
         <p>
-          Coverage represents road pieces walked, not homes reached or material delivered. Do not
-          submit ticket numbers, payments, customers, recipient data or other lottery information.
+          Ask a Pathmark admin to approve your Google account email before signing in. You still
+          need access to a map to use it. There is no public app download.
         </p>
-      </section>
-      <section>
-        <h2>Accounts and availability</h2>
         <p>
-          Pathmark is in closed beta. Ask a Pathmark admin to approve your Google account email
-          before signing in. Signing in or running a compatibility test does not grant map
-          membership. There is no public app download.
+          GPS and road data can be wrong, and tracking can be interrupted. Don’t rely on Pathmark
+          for navigation or emergencies.
         </p>
       </section>
       <section>
         <h2>Questions</h2>
         <Contact site={site} />
         <p>
-          Read the <a href="/privacy/">privacy policy</a> before using Pathmark.
+          See the <a href="/privacy/">privacy policy</a> for details about your data.
         </p>
       </section>
     </article>
@@ -391,9 +301,7 @@ export function App({ page, site, roadMark }: { page: Page; site: Site; roadMark
         </nav>
       </header>
       {(!site.operator || !site.email) && (
-        <aside className="draft-banner">
-          Preview · Operator/contact details must be supplied before publication.
-        </aside>
+        <aside className="draft-banner">Preview · Operator and contact details are not set.</aside>
       )}
       <main id="main">
         {page === 'home' ? (
@@ -414,7 +322,6 @@ export function App({ page, site, roadMark }: { page: Page; site: Site; roadMark
           <img src={roadMark} width={36} height={36} alt="" aria-hidden="true" />
           <span>Pathmark</span>
         </a>
-        <p>Private road coverage. Not a record of individual deliveries.</p>
         <nav aria-label="Footer navigation">
           <a href="/privacy/">Privacy policy</a>
           <a href="/terms/">Use & limitations</a>
@@ -422,7 +329,6 @@ export function App({ page, site, roadMark }: { page: Page; site: Site; roadMark
             <a href={'mailto:' + encodeURIComponent(site.email).replace('%40', '@')}>Contact</a>
           )}
         </nav>
-        <small>In development · {updated}</small>
       </footer>
     </div>
   );

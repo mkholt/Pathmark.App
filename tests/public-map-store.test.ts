@@ -71,6 +71,37 @@ test('explicit Stop cancels queued/in-flight Starts without blocking a later exp
   });
   assert.equal(calls, 1);
 });
+test('Signing out cancels an in-flight Start and blocks new Starts until cleanup finishes', async () => {
+  const gate = new ExplicitStartGate();
+  let finishPreparation = () => {};
+  const preparation = new Promise<void>((resolve) => {
+    finishPreparation = resolve;
+  });
+  let finishStop = () => {};
+  const stop = new Promise<void>((resolve) => {
+    finishStop = resolve;
+  });
+  const pendingStart = gate.run(async (check) => {
+    await preparation;
+    check();
+    assert.fail('Start must not proceed after sign-out begins');
+  });
+  await Promise.resolve();
+  const blocked = gate.whileBlocked(async () => {
+    await stop;
+    throw new Error('Stop could not be confirmed');
+  });
+  finishPreparation();
+  await assert.rejects(pendingStart, /cancelled by Stop/);
+  await assert.rejects(
+    gate.run(async () => assert.fail('Start must stay blocked')),
+    /paused/,
+  );
+  finishStop();
+  await assert.rejects(blocked, /Stop could not be confirmed/);
+  assert.equal(await gate.run(async () => 'explicit retry'), 'explicit retry');
+});
+
 test('global metric projections select northern/southern UTM and retain the sample ETRS transform', () => {
   for (const [lon, lat, expected] of [
     [-73.98, 40.75, 32618],

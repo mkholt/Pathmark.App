@@ -47,7 +47,12 @@ This is an accepted-claim coverage ledger, not server proof of GPS traversal, po
 
 A separate device SQLite database caches previously fetched area access/coverage and a last server-verified profile. Offline restoration requires the native SDK's same saved account; no token is persisted by the app. Offline pages label last-checked access/coverage. Explicit server authentication/access failures must not fall back to an offline cache. Every network operation remains server-authorized.
 
-Sign-out clears the profile, area caches and private API views and attempts provider cleanup independently. Pending local contributions retain their original account binding; a different login cannot list or share them. Local collection and personal raw test recordings remain device-local until separately stopped/exported/deleted. Sign-out does not silently discard pending work.
+Explicit Android sign-out warns that it will stop any active walk. After confirmation, the app
+uses the same offline Stop service as the walk screen before clearing the account. If Stop cannot
+be confirmed or saved, the app leaves the account signed in and offers recovery. Once Stop succeeds,
+sign-out clears the profile, area caches and private API views and attempts Google cleanup
+independently. Pending walks retain their original account binding. Private test recordings are
+sealed on Stop, stay on the device, and can be explicitly exported or deleted.
 
 ## Design and validation
 

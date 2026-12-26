@@ -1,5 +1,4 @@
-import { useState } from 'react';
-import { Linking, Text, View } from 'react-native';
+import { Alert, Linking, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { useSession } from '@/api/session';
 import { Action, Notice, Screen } from '@/components/ui';
@@ -7,16 +6,15 @@ import { styles } from '@/theme';
 export default function AccountRoute() {
   const auth = useSession();
   const siteOrigin = auth.origin;
-  const [busy, setBusy] = useState(false);
-  async function signOut() {
-    setBusy(true);
-    try {
-      await auth.signOut();
-    } catch {
-      /* Provider displays a safe recovery message. */
-    } finally {
-      setBusy(false);
-    }
+  function confirmSignOut() {
+    Alert.alert(
+      'Sign out?',
+      'Signing out stops any walk in progress. Saved walks stay on this device and are available when you sign back in with the same account.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Sign out', onPress: () => void auth.signOut() },
+      ],
+    );
   }
   return (
     <Screen>
@@ -36,17 +34,11 @@ export default function AccountRoute() {
         <Action
           secondary
           icon="signOut"
-          title={busy ? 'Signing out…' : 'Sign out'}
-          busy={busy}
-          disabled={busy || auth.loading}
-          onPress={() => {
-            void signOut();
-          }}
+          title={auth.loading ? 'Please wait…' : 'Sign out'}
+          busy={auth.loading}
+          disabled={auth.loading}
+          onPress={confirmSignOut}
         />
-        <Notice>
-          Signing out doesn’t stop an active walk. Saved walks stay on this device and are available
-          when you sign back in with the same account.
-        </Notice>
       </View>
       <Action
         secondary

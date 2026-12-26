@@ -1,4 +1,6 @@
+import { descriptions, titles } from '../../src/site';
+
 export default {
-  title: 'Privacy policy — Pathmark',
-  description: 'Private volunteer roadway coverage. Not proof of delivery.',
+  title: titles.privacy,
+  description: descriptions.privacy,
 };
