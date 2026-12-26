@@ -1,4 +1,6 @@
+import { descriptions, titles } from '../../src/site';
+
 export default {
-  title: 'Use and limitations — Pathmark',
-  description: 'Private volunteer roadway coverage. Not proof of delivery.',
+  title: titles.terms,
+  description: descriptions.terms,
 };

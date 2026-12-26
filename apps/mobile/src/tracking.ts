@@ -160,6 +160,18 @@ function queueFinalization(status: TrackingStatus) {
     .then((match) => match?.matcher.scheduleFinalization(status))
     .catch(() => undefined);
 }
+async function stopTracking(options?: { onlyIfActive?: boolean }) {
+  // Stop cancels only pending explicit Starts in this service; a new JS runtime never cancels a walk.
+  startGate.cancelPending();
+  try {
+    const status = await controller.stopTracking(options);
+    queueFinalization(status);
+    return status;
+  } catch (error) {
+    if (!(error instanceof StopPersistenceError)) runtime?.matcher.discardVolatile();
+    throw error;
+  }
+}
 export const tracking = {
   getStatus: () => controller.getStatus(),
   retryFinalization: async () => {
@@ -189,23 +201,23 @@ export const tracking = {
     queueFinalization(status);
     return status;
   },
-  stopTracking: async () => {
-    // Stop cancels only pending explicit Starts in this service; a new JS runtime never cancels a walk.
-    startGate.cancelPending();
-    try {
-      const status = await controller.stopTracking();
-      queueFinalization(status);
-      return status;
-    } catch (error) {
-      if (!(error instanceof StopPersistenceError)) runtime?.matcher.discardVolatile();
-      throw error;
-    }
-  },
+  stopTracking,
+  withWalkStopped: <T>(action: () => Promise<T>) =>
+    startGate.whileBlocked(async () => {
+      await stopTracking({ onlyIfActive: true });
+      return action();
+    }),
   startTracking: (
-    packet: MapPacket,
-    prepare: (state: TrackingState) => Promise<void>,
+    load: () => Promise<{
+      packet: MapPacket;
+      prepare: (state: TrackingState) => Promise<void>;
+    }>,
     recordGps = false,
-  ) => startGate.run((check) => startWalk(packet, prepare, recordGps, check)),
+  ) =>
+    startGate.run(async (check) => {
+      const { packet, prepare } = await load();
+      return startWalk(packet, prepare, recordGps, check);
+    }),
 };
 let locationCallbacks: Promise<void> = Promise.resolve();
 export function receiveLocationBatch(locations: readonly Location.LocationObject[]): Promise<void> {

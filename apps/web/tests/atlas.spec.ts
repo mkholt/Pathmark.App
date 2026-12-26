@@ -106,9 +106,9 @@ test('capture synthetic web screens and verify the offline mobile/web atlas', as
   }
   await page.setViewportSize({ width: 1280, height: 900 });
   for (const [name, route, heading] of [
-    ['web-home', '/', 'A little less overlap. A lot more ground covered.'],
+    ['web-home', '/', 'Plan walks and see what’s left'],
     ['web-privacy', '/privacy/', 'Pathmark privacy policy'],
-    ['web-terms', '/terms/', 'Pathmark is a coordination tool.'],
+    ['web-terms', '/terms/', 'Use & limitations'],
   ]) {
     await open(route, heading);
     if (name === 'web-privacy')

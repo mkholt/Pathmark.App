@@ -34,29 +34,30 @@ export async function startArea(
 ) {
   if (recordGps && !session.isAdmin)
     throw new Error('GPS debugging requires an administrator account.');
-  const packet = area.graph ? await cachedMapPacket(area.graph.id) : null;
-  if (!areaCompatible(area, packet) || !area.isWalker || !packet)
-    throw new Error('Refresh this area or join as a walker before starting.');
-  const route = selectedMapRoute(area.routePlan, selection);
-  if (selection && (!route || !routeRoadways(packet.overlay, route.chunkIds)))
-    throw new Error('Choose a route from this area again before starting.');
-  const db = await participantStore(origin);
-  return tracking.startTracking(
-    packet,
-    async (state) => {
-      await (
-        await getSharedCoverageWarningStore()
-      ).begin(
-        state.sessionId,
-        packet.descriptor.graphFingerprint,
-        route?.chunkIds ?? packet.matcher.requiredChunkIds,
-        area.sharedChunkIds,
-        await sharedCoverageAlertSettings.forWalk(mutePhoneAlertForWalk),
-      );
-      await db.begin(session.id, area, state.sessionId, state.startedAtMs, route);
-    },
-    recordGps,
-  );
+  return tracking.startTracking(async () => {
+    const packet = area.graph ? await cachedMapPacket(area.graph.id) : null;
+    if (!areaCompatible(area, packet) || !area.isWalker || !packet)
+      throw new Error('Refresh this area or join as a walker before starting.');
+    const route = selectedMapRoute(area.routePlan, selection);
+    if (selection && (!route || !routeRoadways(packet.overlay, route.chunkIds)))
+      throw new Error('Choose a route from this area again before starting.');
+    const db = await participantStore(origin);
+    return {
+      packet,
+      prepare: async (state) => {
+        await (
+          await getSharedCoverageWarningStore()
+        ).begin(
+          state.sessionId,
+          packet.descriptor.graphFingerprint,
+          route?.chunkIds ?? packet.matcher.requiredChunkIds,
+          area.sharedChunkIds,
+          await sharedCoverageAlertSettings.forWalk(mutePhoneAlertForWalk),
+        );
+        await db.begin(session.id, area, state.sessionId, state.startedAtMs, route);
+      },
+    };
+  }, recordGps);
 }
 // Serialize local outbox changes across screens so a pending walk cannot be removed while
 // its upload is being acknowledged. Stop and collection use a separate lifecycle.

@@ -190,7 +190,7 @@ try {
   assert.ok(home.includes(`pathmark:///connect?origin=${encodeURIComponent(publicOrigin)}`));
   assert.ok(home.includes('Synthetic &amp; &lt;operator&gt;'));
   assert.ok(home.includes(`mailto:${contact}`));
-  assert.doesNotMatch(home, /wrong\.invalid|Wrong ambient operator|Draft notice:|<script/);
+  assert.doesNotMatch(home, /wrong\.invalid|Wrong ambient operator|class="draft-banner"|<script/);
   assert.match(
     await (await fetch(origin + '/sitemap.xml')).text(),
     /<loc>https:\/\/smoke\.example\.invalid\/privacy\/<\/loc>/,

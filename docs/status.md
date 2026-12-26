@@ -17,6 +17,13 @@ This register separates implemented software from deployment and field acceptanc
 
 ## Current implementation
 
+- The public homepage explains planning, walking and sharing coverage, with Android setup as
+  the main action. Privacy and safe-use details stay on the linked policy pages.
+- The public privacy policy now leads with tracking, what is shared, and how to stop. The public
+  Use & limitations page focuses on safe use, road coverage and closed-beta limits. Before
+  publication, confirm the operator and contact, actual hosting providers, regions and logging,
+  and retention and deletion procedures for server records and backups.
+
 - Reviewed map details list contributing walks for the displayed coverage. Walkers see their
   own contributing walks; admins can see other walkers’ contributions. Undone walks do not count
   or appear here. Hiding a walk removes it from the viewer’s list without changing shared coverage.
@@ -50,6 +57,9 @@ This register separates implemented software from deployment and field acceptanc
   handoff, address persistence across restart and live sign-in remain to be verified on a signed build.
 - Android sign-in: the standalone Google compatibility test was removed after the normal sign-in
   flow was confirmed by the user. This does not close the broader AUTH-01 release checks.
+- Android sign-out warns before ending an active walk. It uses the offline Stop service before
+  clearing the account and leaves the user signed in if Stop fails. Pending walks keep their
+  original account binding. Verify cancel, offline sign-out and Stop recovery on a signed APK.
 - Android sign-in diagnostics: the sign-in screen exposes a copyable, in-memory report of the latest
   interactive attempt, separating Google setup/token acquisition, API transport/verification, and
   local saves. It shows whether the app has an active session, offers **Open Areas** when signed
@@ -104,7 +114,10 @@ This register separates implemented software from deployment and field acceptanc
   roadway sections saved at Start. One on-device Android alert per walk is on by default; walkers can
   mute it for one walk or for all walks on this device. Native delivery, including while locked,
   remains to be verified under COL-01.
-- The Android Debugging menu lets signed-in administrators opt into raw recording for their own consenting adult test walks. The ordinary area screen does not offer capture. Sealed recordings can be exported or deleted.
+- The Android Debugging menu lets signed-in administrators opt into raw recording for their own
+  consenting adult test walks. The opt-in notice focuses on recording your own walk and keeping
+  raw GPS on the device. The ordinary area screen does not offer capture. Sealed recordings can
+  be exported or deleted.
 - Backend/web: Node 24/Fastify/tRPC/Zod, Google verification/GIS login-CSRF, admin-granted closed-beta sign-in, map-scoped access and one unified web build. The compiled server and systemd installer support Node 24 and 26; workspace builds still use Node 24.
 - Area setup on web supports exclusions inside the outer boundary. Validation limits total vertices,
   not the number of exclusions. Excluded roadway spans may remain matching context, not coverage targets. Web

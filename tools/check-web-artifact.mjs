@@ -7,14 +7,14 @@ const site = readPublicSite(process.env);
 const directory = fileURLToPath(new URL('../apps/web/dist/client/', import.meta.url));
 const { pages } = await renderPublicPages(directory, site);
 for (const [path, heading] of [
-  ['/', 'Pathmark'],
+  ['/', 'Plan walks and see what’s left'],
   ['/privacy/', 'Pathmark privacy policy'],
-  ['/terms/', 'Pathmark is a coordination tool.'],
+  ['/terms/', 'Use &amp; limitations'],
 ]) {
   const html = pages.get(path) ?? '';
-  assert.ok(html.includes(heading), path + ' missing rendered heading');
+  assert.ok(html.includes(`<h1>${heading}`), path + ' missing rendered heading');
   assert.ok(html.includes('mailto:'), path + ' missing contact');
-  assert.ok(!html.includes('Draft notice:'), path + ' still a draft');
+  assert.ok(!html.includes('class="draft-banner"'), path + ' still a draft');
   assert.ok(
     html.includes(`rel="canonical" href="${site.origin}${path}"`),
     path + ' missing canonical URL',
@@ -22,12 +22,13 @@ for (const [path, heading] of [
 }
 const privacy = pages.get('/privacy/') ?? '';
 for (const section of [
-  'Google sign-in and Google user data',
-  'Location, background collection',
+  'Location and walks',
+  'Who can see your data',
+  'Google sign-in',
   'How long data is kept',
-  'Your choices, access and deletion',
+  'Your choices and contact',
 ])
-  assert.ok(privacy.includes(section), 'Missing privacy section: ' + section);
+  assert.ok(privacy.includes(`<h2>${section}</h2>`), 'Missing privacy section: ' + section);
 console.log(
   'Public site configuration passed. Confirm operator and hosting details before publication.',
 );

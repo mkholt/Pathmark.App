@@ -14,6 +14,8 @@ import { TRPCClientError } from '@trpc/client';
 import type { AppRouter } from '@pathmark/api/router';
 import { participantStore } from '@/participant';
 import { connectionStore } from '@/connection-store';
+import { tracking } from '@/tracking';
+import { stopFailureMessage } from '@/tracking-controller';
 import {
   signInTrace,
   type SessionEndReason,
@@ -237,23 +239,28 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     if (!origin || running.current) return;
     running.current = true;
     setLoading(true);
-    enabled.current = false;
-    generation.current++;
-    setActive(null);
-    setSignInReport(null);
     setError('');
+    let collectionStopped = false;
     try {
-      const results = await Promise.allSettled([
-        participantStore(origin).then((store) => store.clearAccount()),
-        GoogleSignin.signOut(),
-      ]);
-      if (results.some((result) => result.status === 'rejected'))
-        throw new Error('Cleanup incomplete.');
-    } catch {
+      await tracking.withWalkStopped(async () => {
+        collectionStopped = true;
+        enabled.current = false;
+        generation.current++;
+        setActive(null);
+        setSignInReport(null);
+        const results = await Promise.allSettled([
+          participantStore(origin).then((store) => store.clearAccount()),
+          GoogleSignin.signOut(),
+        ]);
+        if (results.some((result) => result.status === 'rejected'))
+          throw new Error('Cleanup incomplete.');
+      });
+    } catch (failure) {
       setError(
-        'Private screens were cleared. Device/provider cleanup failed; retry sign-out before leaving the device.',
+        collectionStopped
+          ? 'Private screens were cleared. Device/provider cleanup failed; retry sign-out before leaving the device.'
+          : `Could not sign out. ${stopFailureMessage(failure)}`,
       );
-      throw new Error('Provider sign-out failed.');
     } finally {
       running.current = false;
       setLoading(false);
